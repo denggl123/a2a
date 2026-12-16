@@ -1,7 +1,7 @@
-<!-- source: 968e14c4e66a -->
+<!-- source: 802748a55cae -->
 # Current project status and the development mainline
 
-Updated: 2026-10-11; version: 0.2.0b7, Beta. This page is the current-status entry point; historical designs and acceptance records keep their original dates. Current inspection evidence is generated into `artifacts/project-health.json`, and the test and deployment results of each development round are recorded separately.
+Updated on 2026-12-16 for the local 0.2.0b8 Beta build. Historical designs and acceptance reports retain their original dates. Each test and deployment has its own record.
 
 ## 1. Product position and value
 
@@ -67,9 +67,9 @@ The detailed contracts are in [architecture](SDK-ARCHITECTURE.en.md), [coordinat
 
 Overall position: **a functional Beta usable for controlled small-scale pilots**. The local loop is fairly mature; public-network operation, governance of unknown participants and long-term data calibration are less mature. The number of unit tests does not convert into an "overall completion percentage".
 
-This machine should currently be the Windows desktop node on 8771 plus three Docker nodes on 18881/18882/18883; there are also test agents, a test chain and a facilitator, which are not market nodes. The actual ports, identities and source consistency are whatever the inspection says. A historical controlled order may still sit at "payment confirmed, delivery unknown"; it will not be re-paid, re-run or given a fabricated delivery just to clear the count — the inspection lists those orders awaiting reconciliation separately.
+Maintenance currently covers the Windows desktop node on port 8771. The three Docker test nodes have been retired. Cloud node status is unconfirmed. See the [October deployment report](../artifacts/SERVER-DEPLOYMENT-2026-10-11.md) for historical five-node checks. Keep orders with confirmed payment and unknown delivery open for reconciliation. Never pay again, re-execute the task or fabricate delivery.
 
-A complete node has been added on Tencent Cloud at `43.143.214.103`; public entry point 8891 has been confirmed open by the user, and the management entry point remains the server loopback on 8771. A real text agent is deployed and published; the actual progress of five-node discovery, sealed relay, points and original-order recovery is in [this deployment report](../artifacts/SERVER-DEPLOYMENT-2026-10-11.md). The first-round failure record is kept, and an installation self-check cannot substitute for public-network acceptance.
+In `0.2.0b8`, background order checks reuse unchanged reputation snapshots. New evidence and changes in eligibility are reflected on refresh. Historical records remain available.
 
 `0.2.0b4` fixed the missing original-task query id when the first reply on the bilateral signed path was lost. The general SDK stays compatible with old records through a separate resolution port injected by the node; an ordinary third-party A2A peer never guesses a task id; recovery only queries the original task, and still requires a valid signature matching the original request.
 

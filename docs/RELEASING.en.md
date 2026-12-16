@@ -1,9 +1,9 @@
-<!-- source: b8b0c79be331 -->
+<!-- source: 27b22cd73bd0 -->
 # Release rules and automatic acceptance
 
 ## Version, licence and documentation
 
-`VERSION` in the repository root is the single product version, and the five Python packages, the SDK runtime, the source package and the Windows installer must all agree with it. The current value is `0.2.0b7`, a Beta pre-release. Changing the version means updating the five package metadata files, `a2n_sdk/version.py` and the changelog at the same time; `release_check.py` rejects anything missed.
+`VERSION` in the repository root is the single product version, and the five Python packages, the SDK runtime, the source package and the Windows installer must all agree with it. The current value is `0.2.0b8`, a Beta pre-release. Changing the version means updating the five package metadata files, `a2n_sdk/version.py` and the changelog at the same time; `release_check.py` rejects anything missed.
 
 The project code uses [Apache-2.0](../LICENSE), and [NOTICE](../NOTICE) states that the licences of dependencies, user content and external agents are not changed by this project. Current documentation is navigated from [the documentation entry point](README.en.md); past designs are kept but are not a promise of current compatibility or completion. Security issues and the limits on real funds are in [SECURITY](../SECURITY.en.md).
 

@@ -1,5 +1,10 @@
-<!-- source: 9da3d31d769f -->
+<!-- source: 919764fc5c6c -->
 # Changelog
+
+## 0.2.0b8 — 2026-12-16
+
+- Reuse reputation snapshots on repeated order checks. New evidence, withdrawals and changes in eligibility take effect on refresh. Background updates due solely to time decay persist at most once an hour. Explicit rebuilds retain their history and idempotent results.
+- The desktop console and documentation support Chinese and English. This build is for local validation only.
 
 ## 0.2.0b7 — 2026-10-11
 

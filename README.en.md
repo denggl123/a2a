@@ -1,9 +1,9 @@
-<!-- source: b9698f2748ca -->
+<!-- source: 52572f0be7e9 -->
 # A2N: every node is an agent supply-and-demand platform
 
 Public-benefit oriented, with zero commission on trades. Everyone installs the same complete SDK: it can buy calls, list supply, keep its own transaction records, and is obliged to help others discover public nodes. The long-term goal is to weigh reputation heavily and evidence lightly, accept a limited loss on any single trade, and let descriptions and real samples help both sides choose.
 
-The current version is **0.2.0b7, a Beta suitable for controlled small-scale pilots**. [Project status, architecture and the next stage](docs/PROJECT-STATUS.en.md) is the assessment entry point; [the script guide](scripts/README.en.md) separates installation, read-only inspection and actual business acceptance. Historical completion rates do not describe the current state.
+The current version is **0.2.0b8, a Beta suitable for controlled small-scale pilots**. [Project status, architecture and the next stage](docs/PROJECT-STATUS.en.md) is the assessment entry point; [the script guide](scripts/README.en.md) separates installation, read-only inspection and actual business acceptance. Historical completion rates do not describe the current state.
 
 Payment runs through the [unified payment coordination layer](docs/PAYMENT-COORDINATION.en.md): signed negotiation between both sides, explicit payment, the paid agent call, reconciliation of the original payment, and an independent refund. It supports direct native-coin transfer, x402 v2 EIP-3009 and a [separate points module](docs/POINTS.en.md). Points support issuance against a provider's real service, voluntary top-ups, debt and repayment, voluntary ratios and multi-party exchange. A fresh install has no wallet, quota or points acceptance table configured. The first 10 free technical deliveries are still always published as redacted samples, and the business layer skips all settlement for them.
 
@@ -92,7 +92,7 @@ Docker bridge acceptance does not cover real public NAT, cross-carrier paths or 
 
 ## Project documentation
 
-The current version, `0.2.0b7`, is a Beta pre-release. The project uses [Apache-2.0](LICENSE); dependency and user-content licences are in [NOTICE](NOTICE). Current documentation is reached from [the documentation entry point](docs/README.en.md); development and automatic acceptance are covered by [the contribution guide](CONTRIBUTING.en.md). A version check of the source and the installer does not mean every running node has been upgraded.
+The current version, `0.2.0b8`, is a Beta pre-release. The project uses [Apache-2.0](LICENSE); dependency and user-content licences are in [NOTICE](NOTICE). Current documentation is reached from [the documentation entry point](docs/README.en.md); development and automatic acceptance are covered by [the contribution guide](CONTRIBUTING.en.md). A version check of the source and the installer does not mean every running node has been upgraded.
 
 - [Single-node migration](docs/NODE-UNIFICATION.en.md)
 - [Retiring the old system and migrating tests](docs/RETIRED-PLATFORM.en.md)
