@@ -12,6 +12,7 @@ from .trade_facts import digest
 ALGORITHM = "a2n-reputation/1"
 DEFAULTS = {"half_life_days": 90.0, "counterparty_cap": 1.0,
             "neutral_mass": 2.0, "other_version_weight": .5}
+DECAY_REFRESH_SECONDS = 3600
 
 
 def configuration(overrides=None):
@@ -123,19 +124,45 @@ class ReputationBook:
                 if prior["fingerprint"] != fingerprint:
                     raise ValueError("IDEMPOTENCY_CONFLICT")
                 return self.store.get("reputation_runs", prior["run_id"])
-            queries = [q for q in self.store.items("experience_queries").values() if q["subject"] == subject]
-            query = max(queries, key=lambda q: q["created_at"], default=None)
-            coverage = {k: query[k] for k in ("query_id", "known_sources_complete", "global_completeness", "completed_sources", "missing_sources")} if query else None
-            row = calculate(subject, self.experience.latest(subject), now=self.now(),
-                            current_version=current_version, config=cfg, coverage=coverage)
+            row = self._calculate(subject, current_version, cfg)
             row["run_id"] = "rr_" + digest([command_id, fingerprint])
-            previous = self.get(subject)
-            row["previous_run_id"] = (previous or {}).get("run_id")
-            row["new_qualified_fact_hashes"] = sorted(set(row["qualified_fact_hashes"]) - set((previous or {}).get("qualified_fact_hashes", [])))
-            self.store.put("reputation_runs", row["run_id"], row)
-            self.store.put("reputation_views", digest(subject), row)
+            self._save(row, self.get(subject))
             self.store.put("reputation_commands", command_id, {"fingerprint": fingerprint, "run_id": row["run_id"]})
             return row
+
+    def refresh(self, subject):
+        """Refresh a derived view without creating a public command for every worker tick."""
+        validate_subject(subject)
+        with self.store.tx():
+            previous = self.get(subject)
+            row = self._calculate(subject, "", DEFAULTS)
+            if previous:
+                # Eligibility can change with time even when the signed inputs
+                # are identical (for example, a future-dated trade).
+                fields = ("algorithm", "config", "current_version", "input_digest",
+                          "coverage", "excluded", "qualified_fact_hashes")
+                age = row["calculated_at"] - previous["calculated_at"]
+                if age >= 0 and all(previous.get(k) == row[k] for k in fields):
+                    if age < DECAY_REFRESH_SECONDS or previous["dimensions"] == row["dimensions"]:
+                        return previous
+            row["run_id"] = "rr_" + digest(["projection", (previous or {}).get("run_id"), row])
+            self._save(row, previous)
+            return row
+
+    def _calculate(self, subject, current_version, cfg):
+        queries = [q for q in self.store.items("experience_queries").values() if q["subject"] == subject]
+        query = max(queries, key=lambda q: q["created_at"], default=None)
+        coverage = {k: query[k] for k in ("query_id", "known_sources_complete", "global_completeness",
+                                        "completed_sources", "missing_sources")} if query else None
+        return calculate(subject, self.experience.latest(subject), now=self.now(),
+                         current_version=current_version, config=cfg, coverage=coverage)
+
+    def _save(self, row, previous):
+        row["previous_run_id"] = (previous or {}).get("run_id")
+        row["new_qualified_fact_hashes"] = sorted(set(row["qualified_fact_hashes"]) -
+                                                   set((previous or {}).get("qualified_fact_hashes", [])))
+        self.store.put("reputation_runs", row["run_id"], row)
+        self.store.put("reputation_views", digest(row["subject"]), row)
 
     def get(self, subject):
         validate_subject(subject)

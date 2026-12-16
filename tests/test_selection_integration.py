@@ -17,6 +17,7 @@ from a2n_sdk.coordination import SearchSpec
 from a2n_sdk.experience_service import ExperienceService
 from a2n_sdk.policies import PolicyBook
 from a2n_sdk.ports import CallRequest
+from a2n_sdk.reputation import ReputationBook
 from a2n_sdk.selection_adapter import SelectionFactAdapter
 from a2n_sdk.storage import LocalStore
 
@@ -177,11 +178,41 @@ def test_public_revision_withdrawal_buyer_credit_and_budgeted_refresh(tmp_path):
         assert http(observer,'/v1/selection/profiles/balanced',{'values':profile['values']},method='PUT',headers={'If-Match':'"0"'})[0]==409
 
 
+def test_repeated_delivery_updates_do_not_accumulate_reputation_history():
+    store = LocalStore()
+    clock = [100]
+    experience = SimpleNamespace(latest=lambda subject: [])
+    reputation = ReputationBook(store, experience, now=lambda: clock[0])
+    def adapter():
+        return SelectionFactAdapter(store, node_did='local', coordination=None,
+            feedback=None, experience=experience, reputation=reputation, policies=None, now=lambda: clock[0])
+    try:
+        source = adapter()
+        fact = {'trade_uid': 'tr', 'provider_did': 'seller', 'buyer_did': 'buyer', 'service_id': 'svc',
+                'scope': 'use', 'task_id': 't', 'execution': 'UNKNOWN', 'admitted_at': 90, 'relation_verified': True}
+        for retry in range(30):
+            clock[0] += 2
+            store.put('trade_facts', 'tr', {**fact, 'updated': clock[0]})
+            assert source.drain()['processed'] == 3
+        # A fresh worker and periodic refresh still project local facts, even
+        # though no external opinions have appeared.
+        source = adapter()
+        clock[0] += 86400
+        assert source.drain()['processed'] == 3
+        subject = {'kind': 'provider', 'provider_did': 'seller'}
+        assert source._inputs(subject)['projected_at'] == clock[0]
+        assert store.count('reputation_runs') == 3
+        assert store.count('reputation_commands') == 0
+        assert reputation.get(subject)['included_count'] == 0
+    finally:
+        store.close()
+
+
 def test_projection_failure_and_restart_recover_durable_jobs_without_feedback_dependency(tmp_path):
     path=tmp_path/'node.db'
     protector=EnvironmentProtector(base64.b64encode(os.urandom(32)).decode())
     store=LocalStore(path,protector=protector)
-    reputation=SimpleNamespace(rebuild=lambda *a,**kw: None)
+    reputation=SimpleNamespace(refresh=lambda subject: None)
     def adapter(store):
         return SelectionFactAdapter(store,node_did='local',coordination=None,
             feedback=None,experience=SimpleNamespace(latest=lambda subject: []),reputation=reputation,policies=None,now=lambda:100)

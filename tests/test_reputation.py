@@ -1,8 +1,10 @@
 import math
+from types import SimpleNamespace
 
 import pytest
 
-from a2n_sdk.reputation import calculate, configuration
+from a2n_sdk.reputation import ReputationBook, calculate, configuration
+from a2n_sdk.storage import LocalStore
 
 SUBJECT = {"kind": "service", "provider_did": "seller", "service_id": "svc"}
 NOW = 200 * 86400
@@ -72,3 +74,55 @@ def test_underflow_zero_weights_and_bad_parameters_are_safe():
 def test_fixed_clock_replay_is_identical_and_not_sensitive_to_order():
     rows = [opinion(author="b", uid="b", score=2), opinion(author="a", uid="a")]
     assert calculate(SUBJECT, rows, now=NOW) == calculate(SUBJECT, list(reversed(rows)), now=NOW)
+
+
+def test_background_refresh_tracks_changes_decay_and_manual_replays():
+    store = LocalStore()
+    clock = [NOW]
+    views = [opinion()]
+    book = ReputationBook(store, SimpleNamespace(latest=lambda subject: views), now=lambda: clock[0])
+    try:
+        original = book.refresh(SUBJECT)
+        for offset in range(1, 200):
+            clock[0] = NOW + offset
+            assert book.refresh(SUBJECT) == original
+        assert store.count("reputation_runs") == 1
+        clock[0] += 3600
+        decayed = book.refresh(SUBJECT)
+        assert decayed["dimensions"]["quality"]["theta"] < original["dimensions"]["quality"]["theta"]
+        assert decayed["previous_run_id"] == original["run_id"]
+        assert not decayed["new_qualified_fact_hashes"]
+        store.put("experience_queries", "q", {"subject": SUBJECT, "created_at": clock[0],
+            "query_id": "q", "known_sources_complete": True, "global_completeness": "UNKNOWN",
+            "completed_sources": ["one"], "missing_sources": []})
+        assert book.refresh(SUBJECT)["coverage"]["known_sources_complete"]
+        views[0] = opinion(score=1)
+        assert book.refresh(SUBJECT)["dimensions"]["quality"]["theta"] < .5
+        explicit = book.rebuild(SUBJECT, current_version="2", command_id="manual")
+        views[0]["eligible"] = False
+        withdrawn = book.refresh(SUBJECT)
+        assert withdrawn["included_count"] == 0
+        assert withdrawn["excluded"][0]["reason"] == "WITHDRAWN"
+        assert book.rebuild(SUBJECT, current_version="2", command_id="manual") == explicit
+        assert book.get(SUBJECT) == withdrawn
+        with pytest.raises(ValueError, match="IDEMPOTENCY_CONFLICT"):
+            book.rebuild(SUBJECT, current_version="3", command_id="manual")
+        assert store.count("reputation_commands") == 1
+    finally:
+        store.close()
+
+
+def test_time_can_qualify_a_future_trade_even_with_identical_input():
+    store = LocalStore()
+    clock = [NOW]
+    views = [opinion(at=NOW + 90)]
+    book = ReputationBook(store, SimpleNamespace(latest=lambda subject: views), now=lambda: clock[0])
+    try:
+        rejected = book.refresh(SUBJECT)
+        assert rejected["excluded"][0]["reason"] == "FUTURE_TRADE"
+        clock[0] += 90
+        accepted = book.refresh(SUBJECT)
+        assert accepted["input_digest"] == rejected["input_digest"]
+        assert accepted["included_count"] == 1
+    finally:
+        store.close()

@@ -170,7 +170,7 @@ class SelectionFactAdapter:
                 current = self.store.get("projection_jobs", key)
                 if current and current["generation"] == job["generation"]:
                     self.store.delete("projection_jobs", key)
-                self.reputation.rebuild(job["subject"], command_id="projection-" + digest([key, job["generation"], int(now//3600)]))
+                self.reputation.refresh(job["subject"])
             done += 1
         return {"processed": done, "pending": self.store.count("projection_jobs"), "sequence": generation}
 

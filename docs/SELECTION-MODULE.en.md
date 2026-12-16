@@ -1,4 +1,4 @@
-<!-- source: 28f409f74403 -->
+<!-- source: 97fdd3da6023 -->
 # The local personalised evaluation module: implementation and interfaces
 
 Version: `a2n-selection/1` · 2026-10-09.
@@ -116,6 +116,8 @@ All new private data stays in this node's existing encrypted `LocalStore`.
 Call requests, private reasons, credentials and settlement authorisations never enter the scoring input or an explanation. At most 64 source fingerprints are returned, together with the total and a truncated flag.
 
 The background change flow: the original object and the change sequence number are written in one transaction → the cursor and a durable job are updated → the worker computes a fixed generation → derived material is saved → the job is cleared only if the generation is still the same. On failure the job stays; after a restart it resumes, and at startup the derived views of existing facts are rebuilt. Deadlines and decay are checked periodically even with no business event.
+
+Background refresh checks reputation for each subject. Changes to inputs, eligibility, source coverage or scoring rules take effect on the next refresh. When only time decay changes a score, the worker saves the new score at most once per hour. An unchanged result keeps its original record and calculation time. Repeated checks of a trade still update selection data. Background refreshes create no manual rebuild commands. Manual rebuilds keep their original result for each idempotency key, and existing reputation history is retained.
 
 Network records use only the observation window since startup or since a manual reset. When a VPN, an egress or the connectivity environment changes, the old window can be cleared in the console. The first version does not claim to detect every change of network environment automatically and accurately.
 
