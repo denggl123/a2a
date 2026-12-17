@@ -4,10 +4,10 @@
   "product": "A2N desktop SDK",
   "runtime": {
     "mode": "BUNDLED",
-    "pid": 34288,
-    "version": "0.2.0b7",
-    "source_sha256": "254cb2c5162d4fd18a78fea1e71a178d5fb40d3da235abb2bdb09316fb8330cd",
-    "executable_sha256": "b1694ef24ab1aa1b214d41983b71d5989f21e8190aa572a6249d030c849cfc15",
+    "pid": 31600,
+    "version": "0.2.0b8",
+    "source_sha256": "10cd68ee120b9419322d927536f70a98fd80f711f090fef9ead3d945c2862d01",
+    "executable_sha256": "be5683bab4c6dfbe79775f28cb25c65e8c7c82afe06371caf0659c148737ccce",
     "resource_limits": {
       "platform": "nt",
       "applied": false,
