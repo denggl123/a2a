@@ -2,6 +2,21 @@
 
 所有适配都转成同一 `AgentBinding` 和本节点签名公共 Card，调用继续经过现有任务日志、免费样品、验收、支付协调、评价与争议。适配器只负责传输和结果转换，没有第二套市场业务。
 
+## 用现成工具验证接入
+
+在独立的 Python 3.11+ 环境中先安装 A2N 五个包，从项目根目录执行以下命令。可选的第四项验证需要 Node.js 24+。
+
+```sh
+python -m pip install -r examples/interop/requirements.txt
+python examples/interop/check.py
+npm install --prefix .tmp/mcp-reference --no-save --ignore-scripts --no-audit --no-fund @modelcontextprotocol/server-everything@2.4.1
+python examples/interop/check.py --everything .tmp/mcp-reference/node_modules/@modelcontextprotocol/server-everything
+```
+
+[验证程序](../examples/interop/check.py) 使用 [A2A Python SDK](https://github.com/a2aproject/a2a-python) 1.4.1 的 0.3 兼容接口，通过 JSON-RPC `message/send` 做字数统计，尚未覆盖完整的 A2A 1.0。MCP Python SDK 2.3.0 以 Streamable HTTP 的 JSON 和 SSE 两种模式提供整包计算。第四项会原样启动 [MCP Everything 参考服务器](https://www.npmjs.com/package/%40modelcontextprotocol/server-everything)，只上架并调用 `get-sum`，核对 17 + 25 = 42。
+
+每轮使用临时回环节点。预览和询价必须零执行，签名交付后重试同一订单，要求上游执行一次、样品一个、零结算。可选依赖不会进入桌面运行时。正式上架前请人工检查公开描述和样例。A2N 投影卡片时会去除标准路由、认证与签名字段，自由文本仍可能含有私人信息。
+
 ## 支持范围
 
 | 上游 | 本版本支持 | 边界 |

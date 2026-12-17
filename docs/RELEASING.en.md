@@ -1,9 +1,9 @@
-<!-- source: 27b22cd73bd0 -->
+<!-- source: 6aa84ecdd4ab -->
 # Release rules and automatic acceptance
 
 ## Version, licence and documentation
 
-`VERSION` in the repository root is the single product version, and the five Python packages, the SDK runtime, the source package and the Windows installer must all agree with it. The current value is `0.2.0b8`, a Beta pre-release. Changing the version means updating the five package metadata files, `a2n_sdk/version.py` and the changelog at the same time; `release_check.py` rejects anything missed.
+`VERSION` in the repository root is the single product version, and the five Python packages, the SDK runtime, the source package and the Windows installer must all agree with it. The current value is `0.2.0b9`, a Beta pre-release. Changing the version means updating the five package metadata files, `a2n_sdk/version.py` and the changelog at the same time; `release_check.py` rejects anything missed.
 
 The project code uses [Apache-2.0](../LICENSE), and [NOTICE](../NOTICE) states that the licences of dependencies, user content and external agents are not changed by this project. Current documentation is navigated from [the documentation entry point](README.en.md); past designs are kept but are not a promise of current compatibility or completion. Security issues and the limits on real funds are in [SECURITY](../SECURITY.en.md).
 
@@ -35,6 +35,8 @@ Before developing, install the test-chain dependencies and the pinned builder as
 The source manifest explicitly excludes local data, databases, wallets, environment files and the publisher private key. Line endings are normalised first, then each file is hashed and the whole source is hashed; gzip/tar timestamps, ownership and ordering are fixed, so the same source produces the same archive. The manifest records the real Git commit and whether the working tree was modified, and never passes a modified build off as that commit.
 
 The Windows package embeds the same version and source digest and contains the five-package runtime, the console, the project licence and the third-party licence list. A source change during the build fails it. doctor really starts an isolated temporary node and checks identity, storage and the core assembly. The release check passes only when the source digest, the file digests, the signature and the runtime result all agree.
+
+With `--doctor`, the release check also runs the packaged `first-trade` command for 51 units. It requires a verified delivery, supplier A at CNY 57.00, a reused retry result, exactly one execution and sample, and no settlement. The [adapter checks](INTEGRATIONS.en.md) run separately from the desktop build.
 
 ## Signing and public distribution
 

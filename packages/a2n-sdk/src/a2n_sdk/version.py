@@ -1,2 +1,2 @@
 """Product version, checked against VERSION and all five package manifests."""
-__version__ = "0.2.0b8"
+__version__ = "0.2.0b9"

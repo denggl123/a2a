@@ -22,7 +22,8 @@ def main(argv=None):
     (ROOT / '.tmp').mkdir(exist_ok=True)
     output = Path(tempfile.mkdtemp(prefix='console-acceptance-', dir=ROOT / '.tmp'))
     protector = EnvironmentProtector(base64.b64encode(os.urandom(32)).decode())
-    node = Daemon(output / 'home', port=0, protector=protector, beacon=False).start()
+    node = Daemon(output / 'home', port=0, protector=protector, beacon=False,
+                  load_payment_environment=False).start()
     try:
         env = {**os.environ, 'A2N_NODE_BASE':node.runtime.local_base_url, 'OUT':str(output / 'browser')}
         result = subprocess.run([args.node, str(ROOT / 'scripts/node_console_check.js')],

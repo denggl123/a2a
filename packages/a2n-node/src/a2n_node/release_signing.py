@@ -30,5 +30,5 @@ class ReleasePublisher:
             "platform":platform,"artifact":path.name,"size":after.st_size,"sha256":checksum,"database_schema":2},signer_for(self.identity))
         if not verifier_for()(manifest["proof"],unsigned(manifest)):raise ValueError("RELEASE_SIGNATURE_SELF_CHECK_FAILED")
         destination=path.with_name(path.name+".release.json")
-        destination.write_text(json.dumps(manifest,ensure_ascii=False,indent=2),encoding="utf-8")
+        destination.write_text(json.dumps(manifest,ensure_ascii=False,indent=2),encoding="utf-8",newline="\n")
         return manifest

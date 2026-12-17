@@ -1,7 +1,22 @@
-<!-- source: 64ffb72e3c4a -->
+<!-- source: 92b4844157eb -->
 # Connecting an existing agent, and the supported adapters
 
 Every adapter converts into the same `AgentBinding` and a public Card signed by this node, and the call still goes through the existing task log, free samples, acceptance, payment coordination, reviews and disputes. An adapter only handles transport and result conversion; there is no second market business.
+
+## Run the reference tools
+
+Use an isolated Python 3.11+ environment with the five A2N packages installed. Run from the repository root. The optional fourth tool requires Node.js 24+.
+
+```sh
+python -m pip install -r examples/interop/requirements.txt
+python examples/interop/check.py
+npm install --prefix .tmp/mcp-reference --no-save --ignore-scripts --no-audit --no-fund @modelcontextprotocol/server-everything@2.4.1
+python examples/interop/check.py --everything .tmp/mcp-reference/node_modules/@modelcontextprotocol/server-everything
+```
+
+The [check](../examples/interop/check.py) runs a word counter on the [A2A Python SDK](https://github.com/a2aproject/a2a-python) 1.4.1 compatibility endpoint (0.3 JSON-RPC `message/send`). Full A2A 1.0 support is outside this check. The MCP Python SDK 2.3.0 serves a pack calculator over Streamable HTTP using JSON and SSE. The fourth check starts the unmodified [MCP Everything reference server](https://www.npmjs.com/package/%40modelcontextprotocol/server-everything), selects only `get-sum` and expects 17 + 25 = 42.
+
+Each run uses temporary loopback nodes. Preview and quote must execute zero tools. A signed delivery and its retry must produce one original execution, one public sample and no settlement. The optional packages stay out of the desktop runtime. Review public descriptions and examples yourself before listing a real service. A2N strips standard route, authentication and signature fields when projecting an imported card. Free text can still contain private details.
 
 ## What is supported
 

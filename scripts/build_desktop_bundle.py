@@ -59,7 +59,8 @@ def main():
         "platform": "Windows", "version": version, "source_sha256": source_digest(hashes),
         "file_sha256": hashes, "packages": list(MODULES), "publisher_signature": {"kind":"ED25519_PROJECT_PUBLISHER","author_did":release['author_did'],"manifest":"A2N.exe.release.json"} if release else None,
         "notice": "完整单文件安装产品，项目发布者离线签名；系统发行证书和公开分发渠道另行配置。"}
-    (ROOT / "artifacts" / "A2N-desktop.manifest.json").write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
+    (ROOT / "artifacts" / "A2N-desktop.manifest.json").write_text(
+        json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8", newline="\n")
     print(json.dumps({k: v for k, v in report.items() if k != 'file_sha256'}, ensure_ascii=False))
 
 

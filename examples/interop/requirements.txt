@@ -1,0 +1,4 @@
+# Optional reference servers, never imported by the installed A2N product.
+a2a-sdk[http-server]==1.4.1
+mcp==2.3.0
+uvicorn==0.58.0

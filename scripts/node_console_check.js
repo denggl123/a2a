@@ -28,14 +28,23 @@ const CANDIDATES = [
   process.env.A2N_CHROME || '',
   'C:/Program Files/Google/Chrome/Application/chrome.exe',
   'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
-  'C:/Users/Administrator/AppData/Local/ms-playwright/chromium_headless_shell-1228/'
-    + 'chrome-headless-shell-win64/chrome-headless-shell.exe',
+  chromium.executablePath(),
 ].filter(Boolean);
 
 const fails = [];
+let currentPage;
+let lastCheck = 'browser startup';
+const annotate = name => {
+  // Only emit a static check name and a code location, never response contents.
+  if (process.env.GITHUB_ACTIONS === 'true') {
+    const text = name.replace(/%/g, '%25').replace(/\r/g, '%0D').replace(/\n/g, '%0A');
+    console.log('::error file=scripts/node_console_check.js::' + text);
+  }
+};
 const ok = (name, cond, extra = '') => {
+  lastCheck = name;
   console.log((cond ? '  ✓ ' : '  ✗ ') + name + (extra ? '  ' + extra : ''));
-  if (!cond) fails.push(name);
+  if (!cond) { fails.push(name); annotate(name); }
 };
 
 (async () => {
@@ -48,6 +57,7 @@ const ok = (name, cond, extra = '') => {
   console.log('  浏览器内核: ' + exe);
   const browser = await chromium.launch({ executablePath: exe, args: ['--no-proxy-server'] });
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  currentPage = page;
   const errors = [];
   page.on('pageerror', e => errors.push('pageerror: ' + e.message));
   // 断言口径固定中文：无论本机浏览器语言是什么，控制台都按中文渲染，可访问名断言才稳定。
@@ -61,7 +71,10 @@ const ok = (name, cond, extra = '') => {
 
   // ① 打开即用：本机 /console 不需要配对，直接进控制台
   await page.goto(BASE + '/console', { waitUntil: 'domcontentloaded' });
-  await page.waitForTimeout(700);
+  await page.waitForFunction(() => document.querySelector('#connection')?.textContent.includes('节点在线')
+    && document.querySelector('#did')?.textContent.startsWith('did:a2n:')
+    && document.querySelector('#firstUseSteps li') && document.querySelector('#discoveryState')?.textContent.trim()
+    && !document.querySelector('#discoveryState').textContent.includes('正在读取'));
   ok('打开 /console 不出现配对框', await page.locator('#pair').count() === 0);
   ok('连接徽章显示节点在线（cookie 自动引导）',
      (await page.textContent('#connection') || '').includes('节点在线'));
@@ -93,10 +106,26 @@ const ok = (name, cond, extra = '') => {
   const disc = (await page.textContent('#discoveryState') || '').trim();
   ok('发现通道状态已渲染', disc.length > 0 && !disc.includes('正在读取'), disc);
 
+  await page.click('#firstTrade summary');
+  await page.click('#trialRun');
+  await page.waitForSelector('#trialResult strong', {timeout: 35000});
+  const trial = await page.innerText('#trialResult');
+  ok('三节点首单按整包比较，缺运费不计入排名',
+    trial.includes('B 最低') && trial.includes('88.00') && trial.includes('未提供运费'));
+  ok('重放没有多出样品或结算', trial.includes('执行 1 次') && trial.includes('1/10') && trial.includes('未结算'));
+  const afterTrial=await page.evaluate(()=>request('/v1/runtime'));
+  ok('试用未向当前节点写订单或挂载服务', afterTrial.node_did===initial.node_did &&
+    !afterTrial.recent_calls.length && !afterTrial.bindings.length && !afterTrial.projections.length &&
+    !afterTrial.trial_counts.samples);
+  await page.locator('#firstTrade').screenshot({path:path.join(OUT,'first-trade-zh.png')});
+  await page.fill('#trialQuantity', '51');
+  ok('修改数量后清除原报价', (await page.innerText('#trialResult')).trim() === '');
+  await page.click('#firstTrade summary');
+
   // ④ 没配任何通道时，搜索必须诚实报错（不许装成空结果）
   await page.fill('#skill', 'ocr');
   await page.click('#searchform button');
-  await page.waitForTimeout(600);
+  await page.waitForFunction(() => document.querySelector('#notice')?.textContent.includes('没有向任何节点发问'));
   const notice = ((await page.textContent('#notice')) || '').trim();
   ok('无通道搜索给出明确提示（含「发现通道」）',
      notice.includes('发现通道') && await visible('#notice'), notice);
@@ -114,7 +143,8 @@ const ok = (name, cond, extra = '') => {
   ok('浏览入口叫「已知能力清单」而不是"全网"',
      ((await page.textContent('#browseAll')) || '').includes('已知能力清单'));
   await page.click('#browseAll');
-  await page.waitForTimeout(1200);
+  await page.waitForFunction(() => !document.querySelector('#browseAll').disabled
+    && document.querySelector('#searchErrors').textContent.trim());
   const browseNotice = ((await page.textContent('#notice')) || '').trim();
   const browseErrors = ((await page.textContent('#searchErrors')) || '').trim();
   ok('浏览结果如实说"已知能力清单"（不冒充全网目录）',
@@ -629,6 +659,15 @@ const ok = (name, cond, extra = '') => {
   ok('切到英文：模块自己建的卡片也换了（onboarding 不是漏网之鱼）',
      langResult.onboarding === 'Get started with this node', langResult.onboarding);
   ok('切换后选择器回显英文', langResult.picked === 'en', langResult.picked);
+  await page.click('#firstTrade summary');
+  await page.fill('#trialQuantity','51');
+  await page.click('#trialRun');
+  await page.waitForSelector('#trialResult strong', {timeout:35000});
+  const enTrial = await page.innerText('#firstTrade');
+  ok('英文首单按修改后的件数返回交付', enTrial.includes('A has the lowest') && enTrial.includes('57.00')
+    && enTrial.includes('Shipping missing') && enTrial.includes('No settlement'));
+  await page.locator('#firstTrade').screenshot({path:path.join(OUT,'first-trade-en.png')});
+  await page.click('#firstTrade summary');
   // 留一张英文界面截图：切换到底长什么样，评审时不用自己跑一遍。
   await page.evaluate(() => window.scrollTo(0, 0));
   await page.waitForTimeout(150);
@@ -671,6 +710,7 @@ const ok = (name, cond, extra = '') => {
 
   // ⑦ 响应式：390px 宽度下页面不许横向溢出
   await page.setViewportSize({ width: 390, height: 800 });
+  await page.click('#firstTrade summary');
   await page.waitForTimeout(300);
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth - window.innerWidth);
@@ -684,4 +724,12 @@ const ok = (name, cond, extra = '') => {
     process.exit(1);
   }
   console.log('✓ 本机节点控制台渲染核验全过');
-})().catch(e => { console.error('✗ 运行失败：' + e.message); process.exit(1); });
+})().catch(async e => {
+  const location = String(e.stack).match(/node_console_check\.js:\d+:\d+/);
+  annotate('Browser error after ' + lastCheck + (location ? ' at ' + location[0] : ''));
+  if (currentPage && !currentPage.isClosed() && process.env.GITHUB_ACTIONS === 'true') {
+    await currentPage.screenshot({path: path.join(OUT, 'failure.png'), timeout: 5000}).catch(() => {});
+  }
+  console.error('✗ 运行失败：' + e.message);
+  process.exit(1);
+});

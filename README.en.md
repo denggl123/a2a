@@ -1,9 +1,23 @@
-<!-- source: 52572f0be7e9 -->
+<!-- source: 6e491850ea0d -->
 # A2N: every node is an agent supply-and-demand platform
 
-Public-benefit oriented, with zero commission on trades. Everyone installs the same complete SDK: it can buy calls, list supply, keep its own transaction records, and is obliged to help others discover public nodes. The long-term goal is to weigh reputation heavily and evidence lightly, accept a limited loss on any single trade, and let descriptions and real samples help both sides choose.
+[`中文`](https://github.com/denggl123/a2a/blob/dev/README.md) · [Provider guide](docs/INTEGRATIONS.en.md) · [Automated checks](https://github.com/denggl123/a2a/actions/workflows/acceptance.yml?query=branch%3Adev)
 
-The current version is **0.2.0b8, a Beta suitable for controlled small-scale pilots**. [Project status, architecture and the next stage](docs/PROJECT-STATUS.en.md) is the assessment entry point; [the script guide](scripts/README.en.md) separates installation, read-only inspection and actual business acceptance. Historical completion rates do not describe the current state.
+**Find an agent through a neighbour, try a task and verify what came back.** A2N is an open, peer-to-peer market with zero platform commission. The same node can request services, publish an existing tool and help other nodes discover one another. Each side keeps its own records. Public samples and two-sided reputation help people choose whom to work with.
+
+## Try a first trade
+
+Who can deliver 51 units for less when suppliers sell whole packs? The buyer knows one neighbour. That neighbour introduces a seller whose agent compares three fictional quotes. A wins at CNY 57.00. Change the quantity to 100 and B wins at CNY 88.00. C has no shipping estimate and stays out of the ranking.
+
+![A verified first trade for 51 units](docs/first-trade-en.png)
+
+After installing, expand **No neighbours yet? Try a free trade** in the console or run `a2n-sdk first-trade --quantity 51`. The three temporary nodes use loopback, verify delivery, retry the same order and check one execution, one public sample and zero settlement. The run removes its temporary data. No wallet or existing node is needed.
+
+**Before listing a real service**, only use inputs and outputs suitable for publication. The first ten successful deliveries per listing are free and always become redacted public samples. Trial data is visible only to the temporary network.
+
+## Version and payment
+
+The current version is **0.2.0b9, a Beta suitable for controlled small-scale pilots**. [Project status, architecture and the next stage](docs/PROJECT-STATUS.en.md) is the assessment entry point; [the script guide](scripts/README.en.md) separates installation, read-only inspection and actual business acceptance. Historical completion rates do not describe the current state.
 
 Payment runs through the [unified payment coordination layer](docs/PAYMENT-COORDINATION.en.md): signed negotiation between both sides, explicit payment, the paid agent call, reconciliation of the original payment, and an independent refund. It supports direct native-coin transfer, x402 v2 EIP-3009 and a [separate points module](docs/POINTS.en.md). Points support issuance against a provider's real service, voluntary top-ups, debt and repayment, voluntary ratios and multi-party exchange. A fresh install has no wallet, quota or points acceptance table configured. The first 10 free technical deliveries are still always published as redacted samples, and the business layer skips all settlement for them.
 
@@ -75,7 +89,7 @@ A node that has both a LAN public entry point and a public outbound mailbox can 
 
 Automatic settlement matches a provider list against a consumer order and needs an explicit quota before it is enabled; recovery from an interruption keeps the original order, and an unknown outcome never switches method and pays twice. Automatic acceptance by the task template and the actual quality review are recorded separately, and a native transfer is still pay-first, call-second. See [automatic settlement rules](docs/AUTOMATIC-SETTLEMENT.en.md). Full business rules, implementation boundaries and APIs are in [the item-by-item vision record](docs/VISION-IMPLEMENTATION.en.md).
 
-Completed on 2026-10-09: private demand conditions, custom tasks and selection statistics, independent code/media review with semantic ports, real streaming output, complex deliverable preview, container workflow install/dependency/rollback, capacity/scheduled backup/encrypted archive, project publisher signature and the browser compatibility manifest. The latest capabilities, acceptance and actual boundaries are in [the vision completion record](docs/VISION-COMPLETION-WORK.en.md) and [module rules](docs/WORKFLOW-MEDIA-MAINTENANCE.en.md). This machine and the three Docker nodes are already configured with a [local Anvil test wallet](docs/LOCAL-PAYMENT-TESTING.en.md); test payments and refunds do not mean mainnet charging is open.
+Completed on 2026-10-09: private demand conditions, custom tasks and selection statistics, independent code/media review with semantic ports, real streaming output, complex deliverable preview, container workflow install/dependency/rollback, capacity/scheduled backup/encrypted archive, project publisher signature and the browser compatibility manifest. The latest capabilities, acceptance and actual boundaries are in [the vision completion record](docs/VISION-COMPLETION-WORK.en.md) and [module rules](docs/WORKFLOW-MEDIA-MAINTENANCE.en.md). The October test used a [local Anvil test wallet](docs/LOCAL-PAYMENT-TESTING.en.md); test payments and refunds do not mean mainnet charging is open.
 
 ## Docker acceptance in practice
 
@@ -92,7 +106,7 @@ Docker bridge acceptance does not cover real public NAT, cross-carrier paths or 
 
 ## Project documentation
 
-The current version, `0.2.0b8`, is a Beta pre-release. The project uses [Apache-2.0](LICENSE); dependency and user-content licences are in [NOTICE](NOTICE). Current documentation is reached from [the documentation entry point](docs/README.en.md); development and automatic acceptance are covered by [the contribution guide](CONTRIBUTING.en.md). A version check of the source and the installer does not mean every running node has been upgraded.
+The current version, `0.2.0b9`, is a Beta pre-release. The project uses [Apache-2.0](LICENSE); dependency and user-content licences are in [NOTICE](NOTICE). Current documentation is reached from [the documentation entry point](docs/README.en.md); development and automatic acceptance are covered by [the contribution guide](CONTRIBUTING.en.md). A version check of the source and the installer does not mean every running node has been upgraded.
 
 - [Single-node migration](docs/NODE-UNIFICATION.en.md)
 - [Retiring the old system and migrating tests](docs/RETIRED-PLATFORM.en.md)

@@ -132,7 +132,8 @@ def doctor(report_path=None):
                                            "fixed_free_contracts", "reconnect_sampling", "wasm_agent_packages", "private_assets", "encrypted_asset_mailbox", "x402_v2_exact_evm"],
                               "settlement": "not_configured"}
             if report_path:
-                Path(report_path).write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
+                Path(report_path).write_text(json.dumps(report, ensure_ascii=False, indent=2),
+                                             encoding="utf-8", newline="\n")
             print(json.dumps(report, ensure_ascii=False))
         finally:
             daemon.stop()
@@ -195,19 +196,23 @@ def main(argv=None):
                                      epilog=t("cli.common.language_hint"))
     sub = parser.add_subparsers(dest="command")
     start = sub.add_parser("start", help=t("cli.sdk.start.help"))
-    start.add_argument("--home", default=str(default_home()))
+    start.add_argument("--home")
     start.add_argument("--port", type=int, default=8771)
     start.add_argument("--background", action="store_true", help=t("cli.sdk.start.background"))
     start.add_argument("--open", action="store_true", help=t("cli.sdk.start.open"))
     doctor_parser = sub.add_parser("doctor", help=t("cli.sdk.doctor.help"))
     doctor_parser.add_argument("--report")
+    first = sub.add_parser("first-trade", help=t("cli.sdk.first_trade.help"),
+                           description=t("cli.sdk.first_trade.help"))
+    first.add_argument("--quantity", type=int, default=100, help=t("cli.sdk.first_trade.quantity"))
+    first.add_argument("--report", help=t("cli.sdk.first_trade.report"))
     autostart = sub.add_parser("autostart", help=t("cli.sdk.autostart.help"))
-    autostart.add_argument("--home", default=str(default_home()))
+    autostart.add_argument("--home")
     autostart.add_argument("--port", type=int, default=8771)
     autostart.add_argument("--dry-run", action="store_true")
     restore = sub.add_parser("restore", help=t("cli.sdk.restore.help"))
     restore.add_argument("path")
-    restore.add_argument("--home", default=str(default_home()))
+    restore.add_argument("--home")
     restore.add_argument("--replace-identity", action="store_true")
     restore.add_argument("--restore-network", action="store_true")
     restore.add_argument("--password-file", help=t("cli.sdk.restore.password_file"))
@@ -215,10 +220,23 @@ def main(argv=None):
         command = sub.add_parser(name, help=t("cli.sdk.request.help") if name == "request"
                                  else t("cli.sdk.stop.help"),
             description=(t("cli.sdk.request.description") if name == "request" else None))
-        command.add_argument("--home", default=os.environ.get("A2N_HOME") or str(default_home()))
-        command.add_argument("--port", type=int, default=int(os.environ.get("A2N_PORT", "8771")))
+        command.add_argument("--home")
+        command.add_argument("--port", type=int, default=os.environ.get("A2N_PORT", "8771"))
     args, extra = parser.parse_known_args(argv if argv is not None else sys.argv[1:] or ["start", "--open"])
     try:
+        # A first trade must not read or depend on an existing node's portable home.
+        if hasattr(args, "home") and args.home is None:
+            args.home = str(default_home())
+        if args.command == "first-trade":
+            if extra or not 1 <= args.quantity <= 10000:
+                first.error(t("cli.sdk.first_trade.quantity"))
+            from .first_trade import run
+            result = run(args.quantity)
+            if args.report:
+                with Path(args.report).open("x", encoding="utf-8") as file:
+                    json.dump(result, file, ensure_ascii=False, indent=2)
+            print(json.dumps(result, ensure_ascii=False))
+            return 0
         if args.command == "autostart":
             from .autostart import enable
             print(json.dumps(enable(args.home, args.port, dry_run=args.dry_run), ensure_ascii=False))

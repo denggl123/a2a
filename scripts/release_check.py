@@ -8,6 +8,7 @@ from pathlib import Path
 import re
 import subprocess
 import sys
+import tempfile
 import tomllib
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -78,7 +79,17 @@ def check_desktop(version, hashes, *, doctor=False, require_signed=False):
         if (not result['ok'] or runtime['version'] != version or runtime['source_sha256'] != source_digest(hashes)
                 or runtime['executable_sha256'] != checksum or runtime['mode'] != 'BUNDLED'):
             raise ValueError('The executable did not run the expected bundled sources')
-    return {'sha256': checksum, 'signed': bool(signature), 'doctor': doctor}
+        with tempfile.TemporaryDirectory(prefix='a2n-release-trial-') as tmp:
+            trial = Path(tmp) / 'trial.json'
+            subprocess.run([str(path), 'first-trade', '--quantity', '51', '--report', str(trial)],
+                           check=True, timeout=120)
+            trade = json.loads(trial.read_text(encoding='utf-8'))
+            if (not trade['ok'] or trade['version'] != version or not trade['verified_delivery']
+                    or trade['result']['lowest_complete'] != ['A'] or trade['result']['total_cents'] != 5700
+                    or trade['executions'] != 1 or trade['public_samples'] != 1
+                    or not trade['replay_reused'] or trade['settlement'] != 'NOT_REQUIRED'):
+                raise ValueError('The packaged first trade did not produce the expected public sample')
+    return {'sha256': checksum, 'signed': bool(signature), 'doctor': doctor, 'first_trade': doctor}
 
 
 def main(argv=None):

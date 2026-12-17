@@ -144,8 +144,16 @@ def _project(source_card: dict[str, Any], *, node_did: str, service_id: str,
     ext["connection"] = {"mode": "direct", "url": url.rstrip("/")}
     for key in ("relay", "headers", "account_ref"):
         ext.pop(key, None)
-    for key in ("additionalInterfaces", "security", "securitySchemes", "authentication"):
+    # The upstream 1.x interface list and signatures describe the original
+    # endpoints. The projected card exposes this node's JSON-RPC endpoint.
+    for key in ("additionalInterfaces", "supportedInterfaces", "security", "securitySchemes",
+                "securityRequirements", "authentication", "signatures", "protocolVersion"):
         card.pop(key, None)
+    if "skills" in card:
+        for skill in card["skills"]:
+            if isinstance(skill, dict):
+                skill.pop("securityRequirements", None)
+                skill.pop("security", None)
     card["x-a2n"] = ext
     card["url"] = url.rstrip("/")
     card["preferredTransport"] = "JSONRPC"

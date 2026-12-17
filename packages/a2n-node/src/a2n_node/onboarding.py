@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import base64
+import threading
 
 from .relay_crypto import private_from_seed
 from .relay_provider import RelayProvider
@@ -10,6 +11,26 @@ from .relay_provider import RelayProvider
 class OnboardingService:
     def __init__(self, daemon):
         self.daemon = daemon
+        self._trial_lock = threading.Lock()
+
+    def first_trade(self, body):
+        """One isolated trial per owner at a time, outside the live management lock."""
+        from .first_trade import run, validate_quantity
+        if not isinstance(body, dict) or set(body) != {"quantity"}:
+            raise ValueError("FIRST_TRADE_QUANTITY_REQUIRED")
+        validate_quantity(body["quantity"])
+        if not self._trial_lock.acquire(blocking=False):
+            return 409, {"error": "FIRST_TRADE_BUSY"}
+        try:
+            return 200, run(body["quantity"])
+        except (RuntimeError, ValueError, OSError) as exc:
+            # Do not expose local paths, private response bodies or ephemeral IDs.
+            code = str(exc)
+            if not (code.startswith("FIRST_TRADE_") and code.isidentifier() and len(code) < 70):
+                code = "FIRST_TRADE_UNAVAILABLE"
+            return 503, {"error": code}
+        finally:
+            self._trial_lock.release()
 
     def status(self):
         d = self.daemon

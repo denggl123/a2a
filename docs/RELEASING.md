@@ -2,7 +2,7 @@
 
 ## 版本、许可与文档
 
-根目录 `VERSION` 是唯一产品版本，五个 Python 包、SDK 运行时、源码包和 Windows 安装包均须一致。当前为 `0.2.0b8`，属于 Beta 预发布。更改版本时同时更新五份包元数据、`a2n_sdk/version.py` 和变更记录；`release_check.py` 会拒绝遗漏。
+根目录 `VERSION` 是唯一产品版本，五个 Python 包、SDK 运行时、源码包和 Windows 安装包均须一致。当前为 `0.2.0b9`，属于 Beta 预发布。更改版本时同时更新五份包元数据、`a2n_sdk/version.py` 和变更记录；`release_check.py` 会拒绝遗漏。
 
 项目代码使用 [Apache-2.0](../LICENSE)，[NOTICE](../NOTICE) 说明依赖、用户内容及外部 Agent 的许可不随本项目改动。当前文档统一从 [文档入口](README.md) 导航；历史设计保留但不作为当前兼容或完成率承诺。安全问题及真实资金限制见 [SECURITY](../SECURITY.md)。
 
@@ -34,6 +34,8 @@ python scripts/release_check.py --artifacts --desktop --doctor --require-signed
 源码清单明确排除本机 data、数据库、钱包、环境变量文件和发布者私钥。文本行尾先规范化，再进行逐文件摘要和源码整体摘要；gzip/tar 的时间、属主及顺序固定，相同源码生成相同压缩包。manifest 记录真实 Git 提交和工作区是否修改，不将修改过的产物冒充该提交。
 
 Windows 包嵌入同一版本/源码摘要并包含五包运行时、控制台、项目许可和第三方许可证清单。源码在构建过程中改变会失败。doctor 在独立临时节点实际启动并检查身份、存储和核心装配。源代码摘要、文件摘要、签名和运行结果均匹配后才通过发布检查。
+
+使用 `--doctor` 时，发布检查还会运行成品内的 `first-trade`，以 51 件为输入，核对签名交付、A 含运费 57 元、重试复用、一次执行、一个样品和零结算。[标准适配验收](INTEGRATIONS.md) 独立于桌面打包执行。
 
 ## 签名与公开分发
 

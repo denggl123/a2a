@@ -1,7 +1,7 @@
-<!-- source: 802748a55cae -->
+<!-- source: 6638658f3fe8 -->
 # Current project status and the development mainline
 
-Updated on 2026-12-16 for the local 0.2.0b8 Beta build. Historical designs and acceptance reports retain their original dates. Each test and deployment has its own record.
+Updated on 2026-12-17 for the 0.2.0b9 public source preview. Historical designs and acceptance reports retain their original dates. Each test and deployment has its own record.
 
 ## 1. Product position and value
 
@@ -67,7 +67,7 @@ The detailed contracts are in [architecture](SDK-ARCHITECTURE.en.md), [coordinat
 
 Overall position: **a functional Beta usable for controlled small-scale pilots**. The local loop is fairly mature; public-network operation, governance of unknown participants and long-term data calibration are less mature. The number of unit tests does not convert into an "overall completion percentage".
 
-Maintenance currently covers the Windows desktop node on port 8771. The three Docker test nodes have been retired. Cloud node status is unconfirmed. See the [October deployment report](../artifacts/SERVER-DEPLOYMENT-2026-10-11.md) for historical five-node checks. Keep orders with confirmed payment and unknown delivery open for reconciliation. Never pay again, re-execute the task or fabricate delivery.
+The Windows desktop node and the GitHub development branch are maintained. The public preview includes an isolated first trade and adapter checks. Trial nodes, calls and samples do not count towards users, listings or reputation. The three Docker test nodes have been retired. Cloud node status is unconfirmed. See the [October deployment report](../artifacts/SERVER-DEPLOYMENT-2026-10-11.md) for historical five-node checks. Keep orders with confirmed payment and unknown delivery open for reconciliation. Never pay again, re-execute the task or fabricate delivery.
 
 In `0.2.0b8`, background order checks reuse unchanged reputation snapshots. New evidence and changes in eligibility are reflected on refresh. Historical records remain available.
 

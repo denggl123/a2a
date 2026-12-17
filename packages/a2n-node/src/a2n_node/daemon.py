@@ -75,7 +75,8 @@ class Daemon:
                  p2p_port: int | None = None, bootstrap=None, beacon=True,
                  advertise_host="127.0.0.1", discovery_public_base=None,
                  public_nodes=None, relay_node=None, coord_allow_networks=(),
-                 coord_mailbox_nodes=None, payment_driver=None, x402_config=None, x402_signer=None):
+                 coord_mailbox_nodes=None, payment_driver=None, x402_config=None, x402_signer=None,
+                 load_payment_environment=True):
         self.home = Path(home).resolve()
         self.home.mkdir(parents=True, exist_ok=True)
         self._lock_file = acquire_home_lock(self.home)
@@ -117,7 +118,7 @@ class Daemon:
                 if wallet_key:
                     from .x402.evm import EvmSigner
                     x402_signer = EvmSigner(wallet_key)
-            if x402_config is None and saved_payment is None:
+            if load_payment_environment and x402_config is None and saved_payment is None:
                 x402_config, environment_signer = environment_config()
                 x402_signer = x402_signer or environment_signer
             self.x402 = X402NodeService(self.store, x402_config, x402_signer)

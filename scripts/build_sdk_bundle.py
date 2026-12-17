@@ -34,7 +34,11 @@ def release_files():
                   and '__pycache__' not in p.parts and not any(s.endswith('.egg-info') for s in p.parts)
                   and p.suffix not in {'.pyc', '.pyo'}]
     files += [ROOT / name for name in ('VERSION', 'LICENSE', 'NOTICE', 'CONTRIBUTING.md', 'SECURITY.md', 'CHANGELOG.md')]
-    files.append(ROOT / 'scripts/README.md')
+    files += list(ROOT.glob('*.en.md'))
+    files += [ROOT / 'scripts/README.md', ROOT / 'scripts/README.en.md',
+              ROOT / 'examples/interop/requirements.txt']
+    files += list((ROOT / 'docs').glob('first-trade-*.png'))
+    files += list((ROOT / 'packages').glob('a2n-*/README.en.md'))
     files += list((ROOT / 'docs').rglob('*.md'))
     files += [p for p in (ROOT / 'scripts').iterdir() if p.is_file() and p.suffix in {'.py', '.js', '.sh', '.cmd', '.bat', '.ps1'}]
     files += [ROOT / 'packages' / package / 'LICENSE' for package in PACKAGES]
@@ -43,14 +47,14 @@ def release_files():
                                       '.dockerignore', 'docker/.env.example')]
     for directory in ('tests', 'examples', 'docker', '.github'):
         files += [p for p in (ROOT / directory).rglob('*') if p.is_file()
-                  and p.suffix in {'.py', '.md', '.json', '.sol', '.yaml', '.yml'}
+                  and p.suffix in {'.py', '.md', '.json', '.sol', '.yaml', '.yml', '.ipynb'}
                   and '__pycache__' not in p.parts]
     return sorted(set(files))
 
 
 def source_bytes(path):
     raw = path.read_bytes()
-    if path.suffix in {'.py', '.md', '.toml', '.js', '.html', '.sh', '.json', '.yaml', '.yml', '.txt', '.sol', '.ps1'} or path.name in {'VERSION', 'LICENSE', 'NOTICE'}:
+    if path.suffix in {'.py', '.md', '.toml', '.js', '.html', '.sh', '.json', '.yaml', '.yml', '.txt', '.sol', '.ps1', '.ipynb'} or path.name in {'VERSION', 'LICENSE', 'NOTICE'}:
         return raw.replace(b'\r\n', b'\n')
     if path.suffix in {'.bat', '.cmd'}:
         return raw.replace(b'\r\n', b'\n').replace(b'\n', b'\r\n')
@@ -112,14 +116,17 @@ def main(argv=None):
                 archive.addfile(info, io.BytesIO(raw))
     commit = subprocess.run(['git', 'rev-parse', 'HEAD'], cwd=ROOT,
                             text=True, capture_output=True, check=True).stdout.strip()
-    status = subprocess.run(['git', 'status', '--porcelain', '--', *hashes], cwd=ROOT,
-                            text=True, capture_output=True, check=True).stdout
+    paths = list(hashes)
+    # Keep the Git command line below the Windows length limit as the SDK grows.
+    modified = any(subprocess.run(['git', 'status', '--porcelain', '--', *paths[i:i + 100]], cwd=ROOT,
+                                  text=True, capture_output=True, check=True).stdout
+                   for i in range(0, len(paths), 100))
     report = {'artifact': output.name, 'sha256': hashlib.sha256(output.read_bytes()).hexdigest(),
               'version': (ROOT / 'VERSION').read_text().strip(), 'source_format': 'canonical-lf-text-crlf-batch',
               'packages': list(PACKAGES), 'files': len(files), 'bytes': output.stat().st_size,
-              'git_commit': commit, 'source_modified': bool(status),
+              'git_commit': commit, 'source_modified': modified,
               'source_sha256': source_digest(hashes), 'file_sha256': hashes}
-    output.with_suffix('.manifest.json').write_text(json.dumps(report, indent=2), encoding='utf-8')
+    output.with_suffix('.manifest.json').write_text(json.dumps(report, indent=2), encoding='utf-8', newline='\n')
     check(output, hashes)
     print(json.dumps({key: value for key, value in report.items() if key != 'file_sha256'}))
 

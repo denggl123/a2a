@@ -675,6 +675,8 @@ class RuntimeManagement:
         raise ValueError("CALL_NOT_LOCAL: 这条记录既不是本机待使用（买方），也不是本机供给（卖方）")
 
     def command(self, path: str, body: dict) -> tuple[int, dict]:
+        if path == "/v1/onboarding/first-trade":
+            return self.onboarding.first_trade(body)
         if path == "/v1/integrations/mcp/preview":
             return 200, self.runtime.preview_mcp(body.get('endpoint', ''), account_ref=body.get('account_ref'))
         if path=="/v1/workflows/sign":return 200,self.workflows.sign(body)
