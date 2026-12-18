@@ -13,9 +13,10 @@
 1. Windows 与 Linux/Python 的完整测试，包含真实私有 EVM 与积分/MCP 两节点交易。
 2. 前端逻辑校验，临时隔离节点的真实浏览器控制台验收。
 3. 元数据、许可证、当前文档链接及源码包完整性检查。
-4. Windows 完整安装包候选构建，独立执行 doctor，核对嵌入版本、源码摘要和实际可执行文件摘要。
+4. Windows 完整安装包候选构建，执行 doctor 和首次交易，核对嵌入版本、源码摘要和实际可执行文件摘要。
+5. Linux 上用 A2A 和 MCP 官方 SDK、MCP Everything 服务与 stdio 客户端验证实际交付。桌面运行时不依赖这套验证工具。
 
-远程 CI 尚须在 GitHub 上实际触发才有远程运行结果；本机验收报告与远程 CI 状态分开。测试使用随机身份、临时 home 和测试链，不访问既有业务节点或主网资金。
+核对[开发分支运行记录](https://github.com/denggl123/a2a/actions/workflows/acceptance.yml?query=branch%3Adev)对应的提交号及各项结果。Python、前端和浏览器各自独立报告，命令失败就停止当前任务。2026 年 12 月 18 日修复前的 Windows 汇总状态可能掩盖 Python 失败，请复核原始日志。测试使用随机身份、临时 home 和测试链。
 
 ## 本机构建与核对
 

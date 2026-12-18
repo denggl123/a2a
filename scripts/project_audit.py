@@ -1,4 +1,4 @@
-"""Read-only source, release and optional installed four-node health report.
+"""Read-only release checks, optionally including one desktop or a four-node lab.
 
 No Agent execution, payment, wallet export, database writes or configuration
 changes. Only allowlisted summary fields enter the public report.
@@ -32,9 +32,12 @@ def run(args, **kwargs):
                           timeout=45, cwd=ROOT, **kwargs)
 
 
-def audit(installed=False):
+def audit(installed=False, *, desktop_only=False):
+    if installed and desktop_only:
+        raise ValueError("Choose either desktop or four-node inspection")
+    suffix = "_DESKTOP" if desktop_only else "_INSTALLED_LOCAL_FOUR_NODES" if installed else ""
     report = {"at": datetime.now(timezone.utc).isoformat(), "read_only": True,
-              "scope": "SOURCE_RELEASE" + ("_INSTALLED_LOCAL_FOUR_NODES" if installed else ""),
+              "scope": "SOURCE_RELEASE" + suffix,
               "checks": [], "nodes": [], "attention": []}
 
     def gate(name, fn):
@@ -56,7 +59,7 @@ def audit(installed=False):
     junk = [p for p in tracked if p and (p.startswith((".pytest-tmp", ".pytest_cache/", ".tmp/", "data/"))
             or "__pycache__" in p.split("/") or p.endswith((".pyc", ".pyo")))]
     gate("no_tracked_runtime_or_test_data", lambda: {"passed": not junk, "count": len(junk)})
-    if installed:
+    if installed or desktop_only:
         from local_business_acceptance import api
         expected = {}
         for package in PACKAGES:
@@ -64,7 +67,7 @@ def audit(installed=False):
             directory = ROOT / "packages" / package / "src" / module
             expected[module] = {p.relative_to(directory).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest()
                 for p in directory.rglob("*") if p.is_file() and "__pycache__" not in p.parts and p.suffix not in {".pyc", ".pyo"}}
-        for node in NODES:
+        for node in (("desktop",) if desktop_only else NODES):
             def inspect_node(node=node):
                 runtime = api(node, "/v1/runtime")
                 automatic = api(node, "/v1/trades/automatic")
@@ -81,17 +84,24 @@ def audit(installed=False):
                     output = run(["docker", "exec", "-i", "a2n-acceptance-" + node + "-1", "python", "-c", SOURCE_CHECK],
                                  input=json.dumps(expected), check=True)
                     current = json.loads(output.stdout)["matched"]
-                pending = automatic.get("summary", {}).get("unfinished_jobs", sum(not job.get("finished") for job in jobs))
-                row = {"node": node, "did": runtime["node_did"], "version": product.get("version"),
+                summary = {k: v for k, v in (automatic.get("summary") or {}).items()
+                           if k in {"total_jobs", "unfinished_jobs", "action_required_jobs", "pending_quotes"}
+                           and type(v) is int and v >= 0}
+                pending = summary.get("unfinished_jobs", sum(not job.get("finished") for job in jobs))
+                row = {"node": node, "version": product.get("version"),
                        "current_sources": current, "modules": modules,
                        "discovery_required": public.get("discovery"), "samples_required": public.get("samples"),
                        "bindings": len(runtime.get("bindings") or []), "workflows": len(runtime.get("workflows") or []),
                        "automatic_jobs_visible": len(jobs), "automatic_unfinished": pending,
-                       "automatic_summary": automatic.get("summary"),
+                       "automatic_summary": summary,
                        "automatic_window": "latest_100_jobs"}
                 report["nodes"].append(row)
                 if pending:
-                    report["attention"].append({"node": node, "kind": "UNFINISHED_ORIGINAL_TRADES", "visible_count": pending})
+                    report["attention"].append({"node": node, "kind": "UNFINISHED_ORIGINAL_TRADES", "count": pending})
+                ready = (current and product.get("version") == report["version"] and all(modules.values())
+                         and public.get("discovery") is True and public.get("samples") is True)
+                if desktop_only:
+                    return {"passed": ready, "execution_images_checked": False}
                 images = {item.get("manifest", {}).get("image") for item in runtime.get("workflows", [])
                           if item.get("active") or item.get("execution_granted")}
                 settings = runtime.get("reviewers") or {}
@@ -99,19 +109,20 @@ def audit(installed=False):
                 missing = [image for image in sorted(x for x in images if x)
                            if run(["docker", "image", "inspect", image, "--format", "{{.Id}}"], check=False).returncode]
                 row["missing_execution_images"] = len(missing)
-                return {"passed": current and product.get("version") == report["version"] and all(modules.values())
-                        and public.get("discovery") is True and public.get("samples") is True and not missing}
+                return {"passed": ready and not missing, "execution_images_checked": True}
             gate("installed_" + node, inspect_node)
+    if installed:
         def container_images():
             output = run(["docker", "ps", "--format", "{{.Names}}"], check=True)
             containers = []
             for name in output.stdout.splitlines():
-                if not name.startswith("a2n-"):
+                if name not in {"a2n-acceptance-" + node + "-1" for node in NODES[1:]}:
                     continue
                 image = run(["docker", "inspect", name, "--format", "{{.Image}}"], check=True).stdout.strip()
                 present = run(["docker", "image", "inspect", image, "--format", "{{.Id}}"], check=False).returncode == 0
                 containers.append({"name": name, "image_available": present})
-            return {"passed": bool(containers) and all(c["image_available"] for c in containers), "containers": containers}
+            return {"passed": len(containers) == len(NODES) - 1 and all(c["image_available"] for c in containers),
+                    "containers": containers}
         gate("running_container_images_recreatable", container_images)
     report["passed"] = all(item["passed"] for item in report["checks"])
     return report
@@ -119,10 +130,12 @@ def audit(installed=False):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--installed", action="store_true", help="Read the existing Windows + three Docker nodes")
+    scope = parser.add_mutually_exclusive_group()
+    scope.add_argument("--desktop", action="store_true", help="Read the installed desktop without Docker")
+    scope.add_argument("--installed", action="store_true", help="Read an existing Windows + three Docker lab")
     parser.add_argument("--report", type=Path, default=ROOT / "artifacts/project-health.json")
     args = parser.parse_args(argv)
-    report = audit(args.installed)
+    report = audit(args.installed, desktop_only=args.desktop)
     args.report.parent.mkdir(parents=True, exist_ok=True)
     args.report.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
     print(json.dumps({"passed": report["passed"], "checks": len(report["checks"]),

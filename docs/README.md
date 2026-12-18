@@ -6,6 +6,8 @@
 
 ## 使用与业务规则
 
+- [首次交易与试点反馈](PILOT.md)，从浏览器试用到提供一项可验收的服务。
+
 - [安装与概览](../README.md)：完整 SDK 产品、唯一节点业务体系。
 - [服务器安装](SERVER-DEPLOYMENT.md)、[Docker 节点](../docker/README.md)。
 - [已有 Agent 接入](INTEGRATIONS.md)：A2A、JSON HTTP、MCP HTTP 的实际支持范围。

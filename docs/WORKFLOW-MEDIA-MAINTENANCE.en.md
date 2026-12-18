@@ -1,4 +1,4 @@
-<!-- source: dce4b78410b0 -->
+<!-- source: 122d66029348 -->
 # Installable workflows, deliverables and local maintenance
 
 ## Module boundaries
@@ -34,6 +34,8 @@ Windows uses the installed Docker engine. Container execution for a Docker node 
 File capacity is set by the owner: a single file up to 1 GiB, assets up to 64 GiB in total, at most 4096 files. The defaults of 16 MiB / 128 MiB are kept; a reminder is shown when approaching the capacity or when the disk is short. A media check reads at most 8 MiB at a time; beyond that the specification check stays unknown and the full private file delivery is unaffected.
 
 ## Maintenance and history
+
+Portable backups accept databases up to 16 GiB and network configuration up to 16 KiB. Reserve about three times the database size plus at least 64 MiB in the node's backup directory. Validation and offline restore check space in the destination node directory. Replacing an existing database also requires room for a rollback copy. The exporter checks space again against the actual snapshot size and cleans up temporary files on failure. Stop the original node before restoring. Keep the passphrase and backups private and out of public repositories.
 
 Periodic backups are run by the node itself and do not depend on development tools. They are off by default; the owner sets the recovery passphrase, interval and number of copies, and the passphrase is stored only in the existing encrypted storage. Only backups created by this module are rotated; manual backups, financial, review and transaction history are kept.
 

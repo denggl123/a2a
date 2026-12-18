@@ -6,6 +6,8 @@
 
 ## 试一笔免费交易
 
+[浏览器里试用，无需本机安装](https://colab.research.google.com/github/denggl123/a2a/blob/dev/examples/first_trade.ipynb) · [下载笔记本](examples/first_trade.ipynb) · [带一个任务或接入工具](docs/PILOT.md) · [反馈问题](https://github.com/denggl123/a2a/issues/new?title=%5BFirst%20trade%5D%20&body=System%20%2F%20%E7%B3%BB%E7%BB%9F%0AVersion%20%2F%20%E7%89%88%E6%9C%AC%0AQuantity%20%2F%20%E6%95%B0%E9%87%8F%0AExpected%20%2F%20%E9%A2%84%E6%9C%9F%0AActual%20%2F%20%E7%BB%93%E6%9E%9C%0AOne%20improvement%20%2F%20%E6%9C%80%E6%83%B3%E6%94%B9%E8%BF%9B%E4%BB%80%E4%B9%88%0APublic%20details%20only.%20%E4%B8%8D%E8%B4%B4%E5%AF%86%E9%92%A5%E3%80%81%E5%9C%B0%E5%9D%80%E3%80%81%E6%97%A5%E5%BF%97%E6%88%96%E8%AE%A2%E5%8D%95%E3%80%82%0A)
+
 只需要 51 件货，供应商却只卖整包，算上运费谁更便宜？买方只认识一个邻居，由邻居介绍卖方，再调用比价 Agent。三份虚构报价中，51 件选 A，含运费 57 元。改成 100 件，选 B，含运费 88 元。C 没写运费，暂不排名。
 
 ![控制台核对 100 件商品的完整报价](docs/first-trade-zh.png)

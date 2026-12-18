@@ -1,4 +1,4 @@
-<!-- source: 6aa84ecdd4ab -->
+<!-- source: 4d801e701671 -->
 # Release rules and automatic acceptance
 
 ## Version, licence and documentation
@@ -14,9 +14,10 @@ The project code uses [Apache-2.0](../LICENSE), and [NOTICE](../NOTICE) states t
 1. The full test suite on Windows and on Linux/Python, including a real private EVM and a two-node points/MCP trade.
 2. Front-end logic checks, and acceptance of the console in a real browser against a temporary isolated node.
 3. Metadata, licence, current documentation link and source package integrity checks.
-4. A candidate build of the complete Windows installer, running doctor separately and verifying the embedded version, the source digest and the digest of the actual executable.
+4. A complete Windows candidate running doctor and the first trade, verifying the embedded version, the source digest and the digest of the executable.
+5. On Linux, delivery checks with the official A2A and MCP SDKs, MCP Everything server and a stdio client. These tools are separate from the desktop runtime.
 
-Remote CI only has a remote result once it has actually been triggered on GitHub; local acceptance reports and remote CI status are kept separate. Tests use random identities, a temporary home and a test chain, and never touch existing business nodes or mainnet funds.
+Check the commit and individual results in the [development workflow history](https://github.com/denggl123/a2a/actions/workflows/acceptance.yml?query=branch%3Adev). Python, front-end logic and the browser report separately. Any failed command stops the job. Windows summaries from before the 18 December 2026 fix could hide a failed Python step. Consult the raw logs for those runs. Tests use random identities, a temporary home and a test chain.
 
 ## Building and checking locally
 

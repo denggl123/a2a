@@ -62,6 +62,7 @@ jobs:
           python -m pip install -r examples/interop/requirements.txt
           npm install --prefix .tmp/mcp-reference --no-save --ignore-scripts --no-audit --no-fund @modelcontextprotocol/server-everything@2.4.1
           python examples/interop/check.py --everything .tmp/mcp-reference/node_modules/@modelcontextprotocol/server-everything
+          python examples/interop/check_stdio.py
       - name: Build and execute Windows candidate
         if: runner.os == 'Windows'
         run: |

@@ -1,4 +1,4 @@
-<!-- source: 9bd2e566e404 -->
+<!-- source: d43686c2571c -->
 # A2N documentation entry point
 
 The current product version is whatever [VERSION](../VERSION) says. The project is in Beta: functional acceptance and calibration against real independent users are recorded separately, and a local test passing does not mean every network environment passes.
@@ -6,6 +6,8 @@ The current product version is whatever [VERSION](../VERSION) says. The project 
 Read [current project status, the six layers and the next stage](PROJECT-STATUS.en.md) first. That is the assessment entry point for this version; the actual nodes are checked by the [read-only project inspection](../scripts/README.en.md). Older stage plans such as `DEVELOPMENT-ROADMAP.md` are no longer marked as the latest progress.
 
 ## Usage and business rules
+
+- [First trade and pilot feedback](PILOT.en.md) covers a browser trial and how to offer a testable service.
 
 - [Installation and overview](../README.en.md): the full SDK product and the single-node business system.
 - [Server installation](SERVER-DEPLOYMENT.en.md), [Docker node](../docker/README.en.md).

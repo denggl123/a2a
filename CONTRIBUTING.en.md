@@ -1,9 +1,9 @@
-<!-- source: a9077a69b8e5 -->
+<!-- source: 119fc2f7a6c8 -->
 # Contributing to A2N
 
 A2N is a public-benefit oriented agent supply-and-demand network with zero commission on trades. Read [the current documentation index](docs/README.en.md) first.
 
-The business mainline and the current boundaries are in [project status](docs/PROJECT-STATUS.en.md); the supported installation, inspection and acceptance entry points are in [the script guide](scripts/README.en.md). Run `python scripts/project_audit.py` to check the source against the release artifacts on this machine; `--installed` explicitly reads the current four nodes and makes no call or settlement.
+The business mainline and the current boundaries are in [project status](docs/PROJECT-STATUS.en.md); the supported installation, inspection and acceptance entry points are in [the script guide](scripts/README.en.md). Run `python scripts/project_audit.py` to check the source against the release artifacts on this machine. Use `--desktop` for one installation and `--installed` for a running four-node lab. Neither option calls an agent or settles a trade.
 
 ## Local development
 

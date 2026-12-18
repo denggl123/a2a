@@ -3,7 +3,7 @@
 > 本文件由 `python scripts/error_codes.py --write` 生成，不要手改。
 > 校验：`python scripts/error_codes.py`（有中文 `raise` 没带码就失败）。
 
-共 **418** 个码，覆盖 **496** 处消息（`raise` 与已带码的响应字段）。
+共 **419** 个码，覆盖 **500** 处消息（`raise` 与已带码的响应字段）。
 
 ## 约定
 
@@ -89,8 +89,9 @@
 | `BACKUP_KDF_CORRUPT` | 备份加密参数损坏 | 1 |
 | `BACKUP_KDF_UNSUPPORTED` | 不支持的备份加密参数 | 1 |
 | `BACKUP_MANIFEST_INVALID` | 备份说明体积异常 | 1 |
-| `BACKUP_NETWORK_INVALID` | 网络配置体积异常 | 1 |
-| `BACKUP_TOO_LARGE` | 备份体积超过当前导出上限 | 1 |
+| `BACKUP_NETWORK_INVALID` | 网络配置体积异常 | 3 |
+| `BACKUP_SPACE_LOW` | 备份或恢复工作目录的可用空间不足 | 1 |
+| `BACKUP_TOO_LARGE` | 备份体积超过当前导出上限 | 2 |
 | `BACKUP_VERIFY_FAILED` | 备份身份或数据库校验失败 | 1 |
 
 ## BLOCKED

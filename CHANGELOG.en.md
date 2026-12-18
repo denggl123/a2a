@@ -1,8 +1,11 @@
-<!-- source: 554ce873afac -->
+<!-- source: 5c8afd397e53 -->
 # Changelog
 
-## 0.2.0b9 — 2026-12-17
+## 0.2.0b9 — 2026-12-18
 
+- Run a trade notebook in Jupyter or Colab, or connect an MCP client. The default tool runs an isolated trial. Opt in separately to local public catalogue and sample counts.
+- Order initial samples by slot when timestamps tie. Windows acceptance now checks each exit code and stops on failure.
+- Audit an installed desktop node independently. Portable backups support databases up to 16 GiB. Export and restore check space on the destination disk.
 - Try a first trade in the console or CLI. Three temporary nodes discover a service through a neighbour, compare whole packs including shipping and verify signed delivery, retry, a sample and zero settlement. The run cleans up its data.
 - Exercise the official A2A Python SDK's 0.3 compatibility endpoint and MCP Streamable HTTP. Published cards omit upstream interface addresses, signatures and authentication fields.
 - Browser checks wait for the UI to reach the expected state and exercise the first trade in both languages.

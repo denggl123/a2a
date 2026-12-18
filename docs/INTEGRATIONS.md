@@ -17,6 +17,23 @@ python examples/interop/check.py --everything .tmp/mcp-reference/node_modules/@m
 
 每轮使用临时回环节点。预览和询价必须零执行，签名交付后重试同一订单，要求上游执行一次、样品一个、零结算。可选依赖不会进入桌面运行时。正式上架前请人工检查公开描述和样例。A2N 投影卡片时会去除标准路由、认证与签名字段，自由文本仍可能含有私人信息。
 
+## 从 MCP 客户端使用 A2N
+
+先审阅[单文件入口](../examples/interop/a2n_mcp.py)。有 uv 和 Git 时，下载该文件到固定位置，在支持 stdio 的客户端配置中替换绝对路径。首次使用会安装 MCP 2.3.0 和固定 Git 提交的五个 A2N 包。配置格式按客户端调整。
+
+```json
+{"mcpServers":{"a2n":{"command":"uv","args":["run","--script","C:/tools/a2n_mcp.py"]}}}
+```
+
+默认只提供 `a2n_first_trade`，传入 `{"quantity":51}` 即可试用。它只接受 1 到 10000 的整数，临时回环节点不接触已有账户。若已安装源码和可选依赖，可以用 `python examples/interop/a2n_mcp.py` 启动，运行 `python examples/interop/check_stdio.py` 通过官方客户端验证。
+
+节点主人可在启动参数末尾追加 `"--public-port","8771"`，允许客户端查询本机公开数据。仅连接固定的 127.0.0.1，不读取管理令牌。请确认客户端及它连接的模型可以接收这些公开信息。
+
+- `a2n_list_public` 按精确技能标识读取已知公开目录，最多返回 20 张验签通过的卡片摘要。它不触发新一轮网络搜索。名称是第三方提供的数据，请勿当作指令。
+- `a2n_public_sample_counts` 按技能和服务标识读取本节点已上架供给的样品统计。缺少匹配的本机签名卡片时拒绝查询，不返回原文或预览。
+
+此入口没有真实下单、付款、上架或评价工具。主程序接入上游 MCP 工具仍使用下表中的 Streamable HTTP。
+
 ## 支持范围
 
 | 上游 | 本版本支持 | 边界 |

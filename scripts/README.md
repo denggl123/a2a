@@ -9,7 +9,7 @@
 | 全套源码安装、自检和启动 | 根目录 `install.bat` / `install.sh`；`bootstrap.py` | 显式安装、启动 |
 | 已安装产品自检、查询、停止 | `a2n-sdk doctor / request / stop` | 查询只读；停止需显式操作 |
 | 项目源码/文档/安装包巡检 | `project_audit.py` | 只读，写公开摘要报告 |
-| 当前四节点状态与实际代码巡检 | `project_audit.py --installed` | 只读，不调用 Agent、不付款 |
+| 桌面或四节点实验环境巡检 | `project_audit.py --desktop` 或 `--installed` | 前者只读桌面，后者另查三个 Docker 节点与镜像。只输出汇总，不调用 Agent、不付款 |
 | 当前规则、版本与发行检查 | `release_check.py`；发行包加 `--artifacts --desktop --doctor --require-signed` | 自检隔离，不改业务节点 |
 | 源码包 / 完整 Windows 安装包 | `build_sdk_bundle.py` / `build_desktop_bundle.py` | 更新构建产物；后者默认用本机项目发布者签名 |
 | 本机网络配置 | `start_network.ps1` / 根目录 `start-network.bat` | 使用已有身份/卷，显式网络部署 |

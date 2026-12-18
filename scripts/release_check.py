@@ -28,17 +28,20 @@ def check_metadata():
     from a2n_sdk.version import __version__
     if __version__ != version:
         raise ValueError('Runtime product version mismatch')
+    included = {p.resolve() for p in release_files()}
     for filename in ('README.md', 'docs/README.md', 'docs/RELEASING.md', 'docs/INTEGRATIONS.md',
+                     'docs/PILOT.md', 'docs/PILOT.en.md', 'examples/first_trade.ipynb',
+                     'examples/interop/a2n_mcp.py', 'examples/interop/check_stdio.py',
                      'docs/AUTOMATIC-SETTLEMENT.md', 'docs/PROJECT-STATUS.md', 'scripts/README.md',
                      'LICENSE', 'NOTICE', 'CONTRIBUTING.md', 'SECURITY.md', 'CHANGELOG.md'):
-        if not (ROOT / filename).is_file():
+        if not (ROOT / filename).is_file() or (ROOT / filename).resolve() not in included:
             raise ValueError('Missing publication document: ' + filename)
     # Enforce live documentation entry points; historical records have their own archive index.
     # English counterparts are checked the same way: a dead link there is invisible to
     # Chinese readers, so nothing else would ever catch it.
     for filename in ('README.md', 'README.en.md', 'packages/a2n-sdk/README.md', 'docs/README.md',
                      'docs/README.en.md', 'docs/RELEASING.md', 'docs/RELEASING.en.md',
-                     'docs/INTEGRATIONS.md', 'docs/INTEGRATIONS.en.md',
+                     'docs/INTEGRATIONS.md', 'docs/INTEGRATIONS.en.md', 'docs/PILOT.md', 'docs/PILOT.en.md',
                      'docs/AUTOMATIC-SETTLEMENT.md', 'docs/AUTOMATIC-SETTLEMENT.en.md',
                      'docs/PROJECT-STATUS.md', 'docs/PROJECT-STATUS.en.md',
                      'scripts/README.md', 'docker/README.md'):
@@ -47,7 +50,9 @@ def check_metadata():
             if '://' in target or target.startswith('#'):
                 continue
             target = target.split('#', 1)[0].strip('<>')
-            if not (path.parent / target).exists():
+            resolved = (path.parent / target).resolve()
+            if not resolved.exists() or not (resolved in included or
+                    (resolved.is_dir() and any(p.is_relative_to(resolved) for p in included))):
                 raise ValueError(f'Broken documentation link: {filename}: {target}')
     return version
 

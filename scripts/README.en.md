@@ -1,4 +1,4 @@
-<!-- source: f548569c2e45 -->
+<!-- source: bae4f675a074 -->
 # Current script entry points
 
 Scripts are operations and acceptance tools; the product's only business entry point is still the node's `TradeService` and the full SDK. Start with [current status](../docs/PROJECT-STATUS.en.md). On Windows use the repository's `.venv\Scripts\python.exe`; on a server use the Python environment where the SDK is installed.
@@ -10,7 +10,7 @@ Scripts are operations and acceptance tools; the product's only business entry p
 | Full source install, self-check and start | root `install.bat` / `install.sh`; `bootstrap.py` | Installs and starts explicitly |
 | Installed product self-check, query, stop | `a2n-sdk doctor / request / stop` | Query is read-only; stopping takes an explicit action |
 | Source, documentation and bundle inspection | `project_audit.py` | Read-only; writes a public summary report |
-| Current four-node state and live code inspection | `project_audit.py --installed` | Read-only; calls no Agent and pays nothing |
+| Desktop or four-node lab inspection | `project_audit.py --desktop` or `--installed` | The first reads only the desktop. The second also checks three Docker nodes and images. Summary only, no agent calls or payments |
 | Current rules, version and release check | `release_check.py`; for a release bundle add `--artifacts --desktop --doctor --require-signed` | The self-check runs isolated and changes no business node |
 | Source bundle / full Windows installer | `build_sdk_bundle.py` / `build_desktop_bundle.py` | Updates build artefacts; the latter signs with the local project publisher by default |
 | Local network configuration | `start_network.ps1` / root `start-network.bat` | Uses the existing identity and volume; an explicit network deployment |

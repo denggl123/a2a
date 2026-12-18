@@ -1,9 +1,11 @@
 import base64
 import os
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
+from a2n_node import backups
 from a2n_node.backups import BackupService, opened_backup
 from a2n_node.backups import restore_offline
 from a2n_node.daemon import Daemon
@@ -11,6 +13,44 @@ from a2n_node.protection import EnvironmentProtector
 from a2n_sdk.storage import LocalStore
 
 PASSWORD = "test-only-recovery-password"
+
+
+@pytest.mark.parametrize("failure", ["space", "database", "network"])
+def test_backup_preflight_refuses_unusable_destination_before_copy(tmp_path, monkeypatch, failure):
+    source = tmp_path / "runtime.db"
+    source.write_bytes(b"untouched")
+    if failure == "space":
+        monkeypatch.setattr(backups.shutil, "disk_usage", lambda _: SimpleNamespace(free=0))
+        code = "BACKUP_SPACE_LOW"
+    elif failure == "database":
+        monkeypatch.setattr(backups, "MAX_DATABASE", source.stat().st_size - 1)
+        code = "BACKUP_TOO_LARGE"
+    else:
+        (tmp_path / "network.json").write_bytes(b"x" * (backups.MAX_NETWORK + 1))
+        code = "BACKUP_NETWORK_INVALID"
+    # No store or identity is needed until the preflight succeeds.
+    with pytest.raises(ValueError, match=code):
+        BackupService(tmp_path, None, None).create(PASSWORD)
+    assert source.read_bytes() == b"untouched"
+    assert not list((tmp_path / "backups").glob("*"))
+
+
+def test_restore_preflight_checks_destination_space_before_decryption(tmp_path, monkeypatch):
+    target = tmp_path / "node"
+    path = tmp_path / "fresh.a2nbak"
+    path.write_bytes(b"x" * 64)
+    checked = []
+
+    def usage(folder):
+        checked.append(folder)
+        return SimpleNamespace(free=64 * 1024**2 + path.stat().st_size * 2 - 1)
+
+    monkeypatch.setattr(backups.shutil, "disk_usage", usage)
+    with pytest.raises(ValueError, match="BACKUP_SPACE_LOW"):
+        restore_offline(path, PASSWORD, target, None)
+    assert checked == [target.resolve()]
+    assert not (target / "runtime.db").exists()
+    assert not list(target.glob("a2n-backup-read-*"))
 
 
 def test_portable_snapshot_rewraps_identity_credentials_and_every_call(tmp_path):

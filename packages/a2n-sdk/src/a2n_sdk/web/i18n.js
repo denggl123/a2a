@@ -2883,6 +2883,7 @@
       'err.BACKUP_KDF_UNSUPPORTED': 'Unsupported backup encryption parameters',
       'err.BACKUP_MANIFEST_INVALID': 'The backup manifest has an abnormal size',
       'err.BACKUP_NETWORK_INVALID': 'The network configuration in the backup has an abnormal size',
+      'err.BACKUP_SPACE_LOW': 'There is not enough free space in the backup or restore working directory',
       'err.BACKUP_TOO_LARGE': 'The backup exceeds the current export limit',
       'err.BACKUP_VERIFY_FAILED': 'The backup identity or database check failed',
       'err.BLOCKED_NOT_BOOLEAN': 'blocked must be a boolean',

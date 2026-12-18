@@ -36,7 +36,7 @@ def release_files():
     files += [ROOT / name for name in ('VERSION', 'LICENSE', 'NOTICE', 'CONTRIBUTING.md', 'SECURITY.md', 'CHANGELOG.md')]
     files += list(ROOT.glob('*.en.md'))
     files += [ROOT / 'scripts/README.md', ROOT / 'scripts/README.en.md',
-              ROOT / 'examples/interop/requirements.txt']
+              ROOT / 'examples/interop/requirements.txt', ROOT / 'examples/first_trade.ipynb']
     files += list((ROOT / 'docs').glob('first-trade-*.png'))
     files += list((ROOT / 'packages').glob('a2n-*/README.en.md'))
     files += list((ROOT / 'docs').rglob('*.md'))
@@ -47,14 +47,17 @@ def release_files():
                                       '.dockerignore', 'docker/.env.example')]
     for directory in ('tests', 'examples', 'docker', '.github'):
         files += [p for p in (ROOT / directory).rglob('*') if p.is_file()
-                  and p.suffix in {'.py', '.md', '.json', '.sol', '.yaml', '.yml', '.ipynb'}
+                  and p.suffix in {'.py', '.md', '.json', '.sol', '.yaml', '.yml'}
                   and '__pycache__' not in p.parts]
     return sorted(set(files))
 
 
 def source_bytes(path):
     raw = path.read_bytes()
-    if path.suffix in {'.py', '.md', '.toml', '.js', '.html', '.sh', '.json', '.yaml', '.yml', '.txt', '.sol', '.ps1', '.ipynb'} or path.name in {'VERSION', 'LICENSE', 'NOTICE'}:
+    if (path.suffix in {'.py', '.md', '.toml', '.js', '.html', '.css', '.sh', '.json', '.yaml', '.yml',
+                        '.txt', '.sol', '.ps1', '.ipynb'} or path.name in {'VERSION', 'LICENSE', 'NOTICE',
+                        '.gitattributes', '.gitignore', '.dockerignore', '.env.example'}
+            or path.name.startswith('Dockerfile')):
         return raw.replace(b'\r\n', b'\n')
     if path.suffix in {'.bat', '.cmd'}:
         return raw.replace(b'\r\n', b'\n').replace(b'\n', b'\r\n')

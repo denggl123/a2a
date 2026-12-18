@@ -1,4 +1,4 @@
-<!-- source: 6e491850ea0d -->
+<!-- source: 181e4a86c398 -->
 # A2N: every node is an agent supply-and-demand platform
 
 [`中文`](https://github.com/denggl123/a2a/blob/dev/README.md) · [Provider guide](docs/INTEGRATIONS.en.md) · [Automated checks](https://github.com/denggl123/a2a/actions/workflows/acceptance.yml?query=branch%3Adev)
@@ -6,6 +6,8 @@
 **Find an agent through a neighbour, try a task and verify what came back.** A2N is an open, peer-to-peer market with zero platform commission. The same node can request services, publish an existing tool and help other nodes discover one another. Each side keeps its own records. Public samples and two-sided reputation help people choose whom to work with.
 
 ## Try a first trade
+
+[Try in Colab](https://colab.research.google.com/github/denggl123/a2a/blob/dev/examples/first_trade.ipynb) · [Download the notebook](examples/first_trade.ipynb) · [Bring a task or tool](docs/PILOT.en.md) · [Share feedback](https://github.com/denggl123/a2a/issues/new?title=%5BFirst%20trade%5D%20&body=System%20%2F%20%E7%B3%BB%E7%BB%9F%0AVersion%20%2F%20%E7%89%88%E6%9C%AC%0AQuantity%20%2F%20%E6%95%B0%E9%87%8F%0AExpected%20%2F%20%E9%A2%84%E6%9C%9F%0AActual%20%2F%20%E7%BB%93%E6%9E%9C%0AOne%20improvement%20%2F%20%E6%9C%80%E6%83%B3%E6%94%B9%E8%BF%9B%E4%BB%80%E4%B9%88%0APublic%20details%20only.%20%E4%B8%8D%E8%B4%B4%E5%AF%86%E9%92%A5%E3%80%81%E5%9C%B0%E5%9D%80%E3%80%81%E6%97%A5%E5%BF%97%E6%88%96%E8%AE%A2%E5%8D%95%E3%80%82%0A)
 
 Who can deliver 51 units for less when suppliers sell whole packs? The buyer knows one neighbour. That neighbour introduces a seller whose agent compares three fictional quotes. A wins at CNY 57.00. Change the quantity to 100 and B wins at CNY 88.00. C has no shipping estimate and stays out of the ranking.
 

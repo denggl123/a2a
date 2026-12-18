@@ -9,6 +9,7 @@ import json
 import os
 from pathlib import Path
 import secrets
+import shutil
 import struct
 import tempfile
 import time
@@ -26,8 +27,22 @@ from .protection import EnvironmentProtector
 
 MAGIC = b"A2NBAK1\x00"
 ITERATIONS = 600000
-MAX_ARCHIVE = 1024 * 1024 * 1024
+MAX_DATABASE = 16 * 1024**3
+MAX_ARCHIVE = MAX_DATABASE + 1024**2
+MAX_NETWORK = 16384
 CHUNK = 262144
+
+
+def _require_space(directory, needed):
+    # ZIP_STORED keeps the on-disk size predictable. Leave room for SQLite
+    # bookkeeping and the running node, even on a nearly full device.
+    if shutil.disk_usage(directory).free < needed + 64 * 1024**2:
+        raise ValueError("BACKUP_SPACE_LOW: 备份或恢复工作目录的可用空间不足")
+
+
+def _check_database_size(size):
+    if size > MAX_DATABASE:
+        raise ValueError("BACKUP_TOO_LARGE: 备份体积超过当前导出上限")
 
 
 def _keys(password, salt):
@@ -56,11 +71,13 @@ def _encrypt(source, output, password):
 
 
 @contextmanager
-def opened_backup(path, password):
+def opened_backup(path, password, *, work_dir=None):
     path = Path(path)
     if not path.is_file() or not 32 <= path.stat().st_size <= MAX_ARCHIVE:
         raise ValueError("BACKUP_FILE_INVALID: 备份文件不存在或体积不合范围")
-    with tempfile.TemporaryDirectory(prefix="a2n-backup-read-") as tmp, path.open("rb") as reader:
+    work_dir = Path(work_dir or tempfile.gettempdir())
+    _require_space(work_dir, 2 * path.stat().st_size)
+    with tempfile.TemporaryDirectory(prefix="a2n-backup-read-", dir=work_dir) as tmp, path.open("rb") as reader:
         if reader.read(len(MAGIC)) != MAGIC:
             raise ValueError("BACKUP_FORMAT_UNSUPPORTED: 不支持的备份格式")
         raw_size = reader.read(4)
@@ -103,10 +120,13 @@ def opened_backup(path, password):
             allowed = {"runtime.db", "metadata.json", "network.json"}
             if set(names) - allowed or len(names) != len(set(names)) or not {"runtime.db", "metadata.json"} <= set(names):
                 raise ValueError("BACKUP_CONTENT_NOT_NODE: 备份内容不符合节点格式")
-            if any(i.file_size > MAX_ARCHIVE // 2 or i.compress_type != zipfile.ZIP_STORED for i in archive.infolist()):
+            if any(i.file_size != i.compress_size or i.compress_type != zipfile.ZIP_STORED
+                   for i in archive.infolist()) or archive.getinfo("runtime.db").file_size > MAX_DATABASE:
                 raise ValueError("BACKUP_CONTENT_INVALID: 备份内容体积或编码异常")
             if archive.getinfo("metadata.json").file_size > 4096:
                 raise ValueError("BACKUP_MANIFEST_INVALID: 备份说明体积异常")
+            if "network.json" in names and archive.getinfo("network.json").file_size > MAX_NETWORK:
+                raise ValueError("BACKUP_NETWORK_INVALID: 网络配置体积异常")
             metadata = json.loads(archive.read("metadata.json"))
             database_salt = base64.b64decode(metadata.get("database_salt", ""), validate=True)
             if len(database_salt) != 16:
@@ -117,8 +137,7 @@ def opened_backup(path, password):
                 while chunk := source.read(CHUNK):
                     target.write(chunk)
             network = archive.read("network.json") if "network.json" in names else None
-            if network is not None and len(network) > 16384:
-                raise ValueError("BACKUP_NETWORK_INVALID: 网络配置体积异常")
+        decrypted.unlink()
         store = LocalStore(db, protector)
         try:
             seed = store.get("identity", "seed")
@@ -147,7 +166,15 @@ class BackupService:
         _keys(password, os.urandom(16))
         backup_id = "bk_" + secrets.token_hex(16)
         directory = self.home / "backups"
+        database = self.home / "runtime.db"
+        if database.is_file():
+            _check_database_size(database.stat().st_size)
+        network = self.home / "network.json"
+        if network.is_file() and network.stat().st_size > MAX_NETWORK:
+            raise ValueError("BACKUP_NETWORK_INVALID: 网络配置体积异常")
         directory.mkdir(exist_ok=True)
+        if database.is_file():
+            _require_space(directory, 3 * database.stat().st_size)
         output = directory / (backup_id + ".a2nbak")
         # The container salt is independent; export key is derived from a private
         # salt stored inside the authenticated archive metadata.
@@ -157,16 +184,21 @@ class BackupService:
             "scope": ["database", "identity", "node_configuration"],
             "database_salt": base64.b64encode(database_salt).decode(), "portable": True}
         try:
-            with tempfile.TemporaryDirectory(prefix="a2n-backup-create-") as tmp:
+            with tempfile.TemporaryDirectory(prefix="a2n-backup-create-", dir=directory) as tmp:
                 db = Path(tmp) / "runtime.db"
                 self.store.export_snapshot(db, export_protector)
+                _check_database_size(db.stat().st_size)
+                _require_space(directory, 2 * db.stat().st_size)
                 container = Path(tmp) / "payload.zip"
                 with zipfile.ZipFile(container, "w", compression=zipfile.ZIP_STORED) as archive:
                     archive.write(db, "runtime.db")
                     archive.writestr("metadata.json", canonical_json(metadata))
-                    network = self.home / "network.json"
                     if network.is_file():
-                        archive.writestr("network.json", network.read_bytes())
+                        with network.open("rb") as stream:
+                            content = stream.read(MAX_NETWORK + 1)
+                        if len(content) > MAX_NETWORK:
+                            raise ValueError("BACKUP_NETWORK_INVALID: 网络配置体积异常")
+                        archive.writestr("network.json", content)
                 _encrypt(container, output, password)
             # Validate password, whole-file authentication, DID and every stored payload.
             result = self.validate(output, password)
@@ -183,7 +215,7 @@ class BackupService:
             raise
 
     def validate(self, path, password):
-        with opened_backup(path, password) as (store, metadata, _):
+        with opened_backup(path, password, work_dir=self.home) as (store, metadata, _):
             return {"valid": True, "portable": True, "node_did": metadata["node_did"],
                 "same_identity": metadata["node_did"] == self.identity.did,
                 "calls": store._db.execute("SELECT count(*) FROM calls").fetchone()[0],
@@ -197,8 +229,11 @@ def restore_offline(path, password, home, protector, *, replace_identity=False, 
     home = Path(home).expanduser().resolve()
     lock = acquire_home_lock(home)
     try:
-        with opened_backup(path, password) as (exported, metadata, network):
+        with opened_backup(path, password, work_dir=home) as (exported, metadata, network):
             destination = home / "runtime.db"
+            old_size = destination.stat().st_size if destination.is_file() else 0
+            new_size = Path(exported.path).stat().st_size
+            _require_space(home, max(2 * old_size, old_size + 2 * new_size))
             rollback = None
             if destination.exists():
                 current = LocalStore(destination, protector)
@@ -232,7 +267,6 @@ def restore_offline(path, password, home, protector, *, replace_identity=False, 
                         os.replace(new_network, home / "network.json")
                 except BaseException:
                     if rollback:
-                        import shutil
                         shutil.copy2(rollback, destination)
                     if previous_network is not None:
                         (home / "network.json").write_bytes(previous_network)
