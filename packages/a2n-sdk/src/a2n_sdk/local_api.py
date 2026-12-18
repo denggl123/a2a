@@ -134,10 +134,10 @@ class LocalA2AGateway:
                     self.send_header("Vary", "Origin")
                 for key, value in (headers or {}).items():
                     self.send_header(key, value)
-                self.end_headers()
                 try:
+                    self.end_headers()
                     self.wfile.write(raw)
-                except (BrokenPipeError, ConnectionResetError):
+                except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
                     pass  # Execution is journaled independently of browser lifetime.
 
             def _drain_small_rejected_body(self):

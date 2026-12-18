@@ -279,7 +279,14 @@ class TrialBook:
         sid = str(service_id or "")
         rows = [s for s in self.store.items(SAMPLE_NS).values()
                 if s.get("service_id") == sid]
-        rows.sort(key=lambda s: str(s.get("at") or ""))
+        # A coarse system clock can give several deliveries the same timestamp.
+        # Never let the store's key order put an overflow sample before slot 10.
+        def display_order(sample):
+            slot = sample.get("slot")
+            numbered = type(slot) is int and slot > 0
+            return (str(sample.get("at") or ""), not numbered, slot if numbered else 0,
+                    str(sample.get("id") or sample.get("task_id") or ""))
+        rows.sort(key=display_order)
         return rows[:max(1, min(int(limit), 100))]
 
     def sample(self, service_id: str, task_id: str) -> dict | None:

@@ -180,9 +180,11 @@ def test_optional_volunteer_directory_discovers_then_calls_provider_directly(tmp
         buyer = Daemon(tmp_path / "buyer", port=0, protector=protector,
                        public_nodes=[base]).start()
         try:
-            status, search = buyer.management.command("/v1/discovery/search", {
-                "skill": "echo", "timeout": 0.2})
-            assert status == 200 and search["count"] == 1
+            # Use the product's normal budget for the signed referral and card
+            # fetch. This test checks the route and proof, not a 200 ms SLA.
+            status, search = buyer.management.command("/v1/discovery/search", {"skill": "echo"})
+            assert status == 200 and search["count"] == 1, (search.get("search", {}).get("state"),
+                                                            search.get("errors"))
             assert search["results"][0]["source"] == "public-node"
             found = search["cards"][0]
             assert found["url"] == base + "/a2a/volunteer_echo"

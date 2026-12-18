@@ -72,10 +72,11 @@ def test_projection_crash_rolls_back_then_recovers_without_rerunning_agent():
         calls.stop()
 
 
-def test_free_terms_frozen_at_nine_and_bounded_even_when_unknown():
+@pytest.mark.parametrize("at", [None, 1700000000.0], ids=["normal-clock", "same-timestamp"])
+def test_free_terms_frozen_at_nine_and_bounded_even_when_unknown(at):
     trials = TrialBook(LocalStore())
     for i in range(9):
-        trials.record("svc", str(i), {"state": "COMPLETED", "ok": True, "result": i})
+        trials.record("svc", str(9 - i), {"state": "COMPLETED", "ok": True, "result": i}, at=at)
     a = trials.admit("svc", "a")
     b = trials.admit("svc", "b")
     assert a["free"] and b["free"]
@@ -86,10 +87,11 @@ def test_free_terms_frozen_at_nine_and_bounded_even_when_unknown():
         trials.admit("svc", "c")
     for tid in ("b", "a"):
         data = {"state": "COMPLETED", "ok": True, "result": tid}
-        trials.record("svc", tid, data)
+        trials.record("svc", tid, data, at=at)
         trials.finish_admission("svc", tid, data)
     assert trials.status("svc")["completed"] == 11
     samples = trials.samples("svc")
+    assert [s["slot"] for s in trials.samples("svc", limit=10)] == list(range(1, 11))
     assert len([s for s in samples if s["sample_group"] == "INITIAL"]) == 10
     assert len(samples) == 11 and samples[-1]["sample_group"] == "INITIAL_OVERFLOW" and samples[-1]["slot"] is None
     assert trials.store.get("trial_admissions", "svc::a")["free"] is True
