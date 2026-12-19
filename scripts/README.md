@@ -23,7 +23,7 @@
 |---|---|---|
 | 自动回归与模块边界 | `python -m pytest tests`、`node runtime_logic_check.js` | 临时数据，不动既有节点 |
 | 隔离浏览器实际业务 | `console_acceptance.py` | 临时节点，需要 Playwright 和浏览器 |
-| 三 Docker 节点实际业务 | `docker_acceptance.py` | 专用验收环境；首次建立专用环境后可作为本机节点网络 |
+| 三 Docker 节点实际业务 | `docker_acceptance.py` | 临时内网验收，结束清理。本机长期节点另用 `--init-network` 初始化，跳过测试交易 |
 | 四个隔离节点发现和评分 | `selection_acceptance.py --image a2n-node-test` | 新建本次专用容器，按当前配置选择 LAN 地址；可指定 `--host` |
 | 已安装四节点实际交易 | `automatic_settlement_acceptance.py` | 显式上架受控文本 Agent，首十次样品、积分/原生币/x402 和原单恢复；恢复策略后下架测试供给 |
 | 已安装四节点反馈、信誉及协商 | `local_business_acceptance.py` | 受控调用和反馈；保留真实事实，不充当真人校准数据 |

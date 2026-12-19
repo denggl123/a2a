@@ -20,7 +20,7 @@
 
 ## 版本与支付
 
-当前是 **0.2.0b10，适合受控小规模试点的 Beta**。[项目状态、架构与下一阶段](docs/PROJECT-STATUS.md) 是当前评估入口；[脚本说明](scripts/README.md) 区分安装、只读巡检与实际业务验收。历史完成率不代表当前状态。
+当前是 **0.2.0b11，适合受控小规模试点的 Beta**。[项目状态、架构与下一阶段](docs/PROJECT-STATUS.md) 是当前评估入口；[脚本说明](scripts/README.md) 区分安装、只读巡检与实际业务验收。历史完成率不代表当前状态。
 
 支付已接入[统一支付协调层](docs/PAYMENT-COORDINATION.md)：双方签名协商、明确付款、收费 Agent 调用、原付款核对和独立退款。支持原生币直接转账、x402 v2 EIP-3009 及[独立积分模块](docs/POINTS.md)。积分支持供应方真实服务发行、主动加分、欠账与还账、自愿比例及多方兑换。安装后默认未配置钱包、额度和积分接受表。前 10 次免费技术交付仍一定公开为脱敏样品，业务层跳过所有结算。
 
@@ -101,7 +101,7 @@ Linux 常驻服务安装使用 `scripts/install_server.py`，服务为 `a2n-sdk.
 .venv\Scripts\python.exe -m pytest tests
 ```
 
-验收使用当前节点镜像运行独立 A/B/C 节点，通过受保护管理接口上架实际 HTTP Agent，执行发现、调用、验收、反馈、样品、故障和重启恢复。普通节点没有演示目录；每次验收输出本次报告。
+每次验收使用独立内网、三个临时节点和一个 HTTP Agent，通过受保护的管理接口上架，实测发现、调用、样品、反馈、故障与重启恢复。脚本无需开放主机端口，成功或失败后都会清理本次容器和网络。报告保存在 `.tmp/acceptance/`。需要保留三个新节点时，请查看 [Docker 部署说明](docker/README.md) 中单独的初始化命令。
 
 另有实际处理文本的 [Python Agent](examples/text_inspector/README.md)。四个本机节点运行后，可用 `python scripts/local_business_acceptance.py` 显式上架并验证签名交付、首十次免费公开样品、双向评价、多来源信誉、限制和恢复、双边协商补做及幂等。脚本创建带明确标签的验收商品，使用受控意见并在结束时恢复原策略；这些节点身份不代表独立真实用户。收费付款与退款用 `python scripts/check_payment_docker.py` 在隔离私有 EVM 验证，不配置现网钱包。
 
@@ -109,7 +109,7 @@ Docker 桥接验证不包含真实公网 NAT、跨运营商或长期容量。已
 
 ## 项目文档
 
-当前版本 `0.2.0b10` 为 Beta 预发布。项目使用 [Apache-2.0](LICENSE)，依赖及用户内容许可见 [NOTICE](NOTICE)。当前文档统一从[文档入口](docs/README.md)访问；开发与自动验收见[贡献指南](CONTRIBUTING.md)。源码与安装包版本检查不等于已经升级所有运行中的节点。
+当前版本 `0.2.0b11` 为 Beta 预发布。项目使用 [Apache-2.0](LICENSE)，依赖及用户内容许可见 [NOTICE](NOTICE)。当前文档统一从[文档入口](docs/README.md)访问；开发与自动验收见[贡献指南](CONTRIBUTING.md)。源码与安装包版本检查不等于已经升级所有运行中的节点。
 
 - [节点统一迁移](docs/NODE-UNIFICATION.md)
 - [旧体系退役与测试迁移](docs/RETIRED-PLATFORM.md)

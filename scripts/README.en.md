@@ -1,4 +1,4 @@
-<!-- source: bae4f675a074 -->
+<!-- source: 4756ac09925a -->
 # Current script entry points
 
 Scripts are operations and acceptance tools; the product's only business entry point is still the node's `TradeService` and the full SDK. Start with [current status](../docs/PROJECT-STATUS.en.md). On Windows use the repository's `.venv\Scripts\python.exe`; on a server use the Python environment where the SDK is installed.
@@ -24,7 +24,7 @@ Scripts are operations and acceptance tools; the product's only business entry p
 |---|---|---|
 | Automated regression and module boundaries | `python -m pytest tests`, `node runtime_logic_check.js` | Temporary data; touches no existing node |
 | Real business through an isolated browser | `console_acceptance.py` | A temporary node; needs Playwright and a browser |
-| Real business across three Docker nodes | `docker_acceptance.py` | A dedicated acceptance environment; once built it can serve as the local node network |
+| Real business across three Docker nodes | `docker_acceptance.py` | Tests on a disposable internal network. Use `--init-network` separately to create persistent peers without test traffic. |
 | Discovery and scoring across four isolated nodes | `selection_acceptance.py --image a2n-node-test` | Creates containers dedicated to this run and picks the LAN address from current configuration; `--host` overrides |
 | Real trade across the installed four nodes | `automatic_settlement_acceptance.py` | Lists a controlled text Agent explicitly: first ten samples, points / native coin / x402 and original-order recovery; the test offering is delisted once policy is restored |
 | Feedback, reputation and negotiation across the installed four nodes | `local_business_acceptance.py` | Controlled calls and feedback; keeps real facts but does not stand in for human calibration data |

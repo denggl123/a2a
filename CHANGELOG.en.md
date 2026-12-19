@@ -1,5 +1,10 @@
-<!-- source: a728a7946292 -->
+<!-- source: 915b6ae50a74 -->
 # Changelog
+
+## 0.2.0b11 — 2026-12-19
+
+- When a peer reports uncertain delivery, keep the original order for a later status query. Timeouts and interruptions preserve this uncertainty. Ordinary A2A tasks continue polling.
+- Three-peer acceptance now uses temporary identities on an internal network. It checks ten public samples, zero settlement, refusal of an unauthorized eleventh call, duplicate requests after uncertain delivery and restart recovery. Use `--init-network` to initialize persistent peers separately.
 
 ## 0.2.0b10 — 2026-12-19
 

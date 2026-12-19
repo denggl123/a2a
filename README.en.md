@@ -1,4 +1,4 @@
-<!-- source: 9efdc00bd852 -->
+<!-- source: 2b88a7cf5fdc -->
 # A2N: every node is an agent supply-and-demand platform
 
 [`中文`](https://github.com/denggl123/a2a/blob/dev/README.md) · [Provider guide](docs/INTEGRATIONS.en.md) · [Automated checks](https://github.com/denggl123/a2a/actions/workflows/acceptance.yml?query=branch%3Adev)
@@ -21,7 +21,7 @@ Already have a tool? [Run the upstream A2A sample](docs/INTEGRATIONS.en.md#verif
 
 ## Version and payment
 
-The current version is **0.2.0b10, a Beta suitable for controlled small-scale pilots**. [Project status, architecture and the next stage](docs/PROJECT-STATUS.en.md) is the assessment entry point; [the script guide](scripts/README.en.md) separates installation, read-only inspection and actual business acceptance. Historical completion rates do not describe the current state.
+The current version is **0.2.0b11, a Beta suitable for controlled small-scale pilots**. [Project status, architecture and the next stage](docs/PROJECT-STATUS.en.md) is the assessment entry point; [the script guide](scripts/README.en.md) separates installation, read-only inspection and actual business acceptance. Historical completion rates do not describe the current state.
 
 Payment runs through the [unified payment coordination layer](docs/PAYMENT-COORDINATION.en.md): signed negotiation between both sides, explicit payment, the paid agent call, reconciliation of the original payment, and an independent refund. It supports direct native-coin transfer, x402 v2 EIP-3009 and a [separate points module](docs/POINTS.en.md). Points support issuance against a provider's real service, voluntary top-ups, debt and repayment, voluntary ratios and multi-party exchange. A fresh install has no wallet, quota or points acceptance table configured. The first 10 free technical deliveries are still always published as redacted samples, and the business layer skips all settlement for them.
 
@@ -102,7 +102,7 @@ Completed on 2026-10-09: private demand conditions, custom tasks and selection s
 .venv\Scripts\python.exe -m pytest tests
 ```
 
-Acceptance runs independent A/B/C nodes from the current node image, lists a real HTTP agent through the protected management interface, and exercises discovery, calls, acceptance, feedback, samples, faults and restart recovery. An ordinary node has no demo directory; every acceptance run prints its own report.
+Each run uses its own internal network, three temporary nodes and an HTTP Agent. It lists the service through the protected management interface and tests discovery, delivery, samples, feedback, faults and restart recovery. No host ports are published. The script tears down this run’s containers and network on success or failure and writes a report to `.tmp/acceptance/`. Use the separate initialization command in the [Docker guide](docker/README.en.md) to create persistent peers.
 
 There is also a [Python agent](examples/text_inspector/README.en.md) that actually processes text. With the four local nodes running, `python scripts/local_business_acceptance.py` explicitly lists offerings and verifies signed delivery, the first ten free public samples, two-way review, multi-source reputation, limits and recovery, bilateral negotiation follow-up, and idempotency. The script creates acceptance offerings with an explicit label, uses controlled opinions and restores the original policy at the end; these node identities do not represent independent real users. Paid payment and refund are verified in an isolated private EVM with `python scripts/check_payment_docker.py`, with no production wallet configured.
 
@@ -110,7 +110,7 @@ Docker bridge acceptance does not cover real public NAT, cross-carrier paths or 
 
 ## Project documentation
 
-The current version, `0.2.0b10`, is a Beta pre-release. The project uses [Apache-2.0](LICENSE); dependency and user-content licences are in [NOTICE](NOTICE). Current documentation is reached from [the documentation entry point](docs/README.en.md); development and automatic acceptance are covered by [the contribution guide](CONTRIBUTING.en.md). A version check of the source and the installer does not mean every running node has been upgraded.
+The current version, `0.2.0b11`, is a Beta pre-release. The project uses [Apache-2.0](LICENSE); dependency and user-content licences are in [NOTICE](NOTICE). Current documentation is reached from [the documentation entry point](docs/README.en.md); development and automatic acceptance are covered by [the contribution guide](CONTRIBUTING.en.md). A version check of the source and the installer does not mean every running node has been upgraded.
 
 - [Single-node migration](docs/NODE-UNIFICATION.en.md)
 - [Retiring the old system and migrating tests](docs/RETIRED-PLATFORM.en.md)

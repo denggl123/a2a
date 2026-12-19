@@ -13,7 +13,7 @@ services:
       A2N_PUBLIC_BASE: http://node-a:8788
       A2N_PUBLIC_NODES: http://node-b:8788
       A2N_COORD_ALLOW_NETWORKS: 172.30.47.0/24
-      A2N_STORAGE_KEY: ${A2N_ACCEPTANCE_KEY:?Run scripts/docker_acceptance.py}
+      A2N_STORAGE_KEY: ${A2N_ACCEPTANCE_KEY:?Restore the network key or run scripts/docker_acceptance.py --init-network}
     ports: ["127.0.0.1:18881:8788"]
     volumes: ["a-state:/app/state"]
   node-b:
@@ -22,7 +22,7 @@ services:
       A2N_PUBLIC_BASE: http://node-b:8788
       A2N_PUBLIC_NODES: http://node-c:8788
       A2N_COORD_ALLOW_NETWORKS: 172.30.47.0/24
-      A2N_STORAGE_KEY: ${A2N_ACCEPTANCE_KEY:?Run scripts/docker_acceptance.py}
+      A2N_STORAGE_KEY: ${A2N_ACCEPTANCE_KEY:?Restore the network key or run scripts/docker_acceptance.py --init-network}
     ports: ["127.0.0.1:18882:8788"]
     volumes: ["b-state:/app/state"]
   node-c:
@@ -30,11 +30,12 @@ services:
     environment:
       A2N_PUBLIC_BASE: http://node-c:8788
       A2N_COORD_ALLOW_NETWORKS: 172.30.47.0/24
-      A2N_STORAGE_KEY: ${A2N_ACCEPTANCE_KEY:?Run scripts/docker_acceptance.py}
+      A2N_STORAGE_KEY: ${A2N_ACCEPTANCE_KEY:?Restore the network key or run scripts/docker_acceptance.py --init-network}
     ports: ["127.0.0.1:18883:8788"]
     volumes: ["c-state:/app/state"]
   agents:
     <<: *node
+    profiles: [fixtures]
     command: ["python", "-u", "/tests/docker/agents.py"]
     volumes: ["../tests:/tests:ro"]
     ports: ["127.0.0.1:18884:9000"]

@@ -92,6 +92,66 @@ def test_upstream_polls_to_completion_and_preserves_remote_identity():
     assert all(item["params"]["id"] == "remote-42" for item in fake.requests[1:])
 
 
+def test_peer_uncertainty_stops_polling_and_can_be_refreshed_without_resending():
+    responses = iter([
+        {"state": "unknown", "a2nState": "DELIVERY_UNKNOWN"},
+        {"state": "failed", "a2nState": "TIMEOUT"},
+        {"state": "unknown", "a2nState": "INTERRUPTED"},
+        {"state": "completed", "a2nState": "ACCEPTED"},
+    ])
+
+    def respond(request, _number):
+        state = next(responses)
+        if request["method"] == "tasks/get":
+            assert request["params"]["id"] == "remote-12"
+        return {"kind": "task", "id": "remote-12", "contextId": "thread-12",
+                "status": {"state": state["state"]},
+                "metadata": {"a2nState": state["a2nState"], "remote_effect_unknown": state["state"] != "completed"},
+                "artifacts": [{"parts": [{"kind": "text", "text": "later"}]}]}
+
+    with FakeA2A(respond) as fake:
+        adapter = A2AUpstream(fake.url, timeout=1, poll_interval=0.005, use_system_proxy=False)
+        for i in range(3):
+            result = (adapter.invoke(CallRequest(task_id="local-12")) if i == 0
+                      else adapter.get_task("remote-12"))
+            assert len(fake.requests) == i + 1
+            assert not result.ok and result.state == "DELIVERY_UNKNOWN" and result.result is None
+            assert result.metadata["a2a_task_id"] == "remote-12"
+            assert result.metadata["a2a_context_id"] == "thread-12"
+            assert result.metadata["remote_effect_unknown"] and not result.metadata["remote_terminal"]
+            assert not result.metadata["replay_safe"]
+        result = adapter.get_task("remote-12")
+        assert result.ok and result.result == "later" and result.metadata["remote_terminal"]
+        assert [r["method"] for r in fake.requests] == ["message/send"] + ["tasks/get"] * 3
+
+
+def test_a2a_generic_unknown_keeps_polling_but_explicit_peer_unknown_pauses():
+    def respond(_request, index):
+        task = {"id": "active", "status": {"state": "unknown"}}
+        if index == 2:
+            task["metadata"] = {"a2nState": "DELIVERY_UNKNOWN"}
+        return task
+
+    with FakeA2A(respond) as fake:
+        result = A2AUpstream(fake.url, timeout=1, poll_interval=0.005, use_system_proxy=False).invoke(
+            CallRequest(task_id="local-active"))
+        assert result.state == "DELIVERY_UNKNOWN" and not result.ok
+        assert [r["method"] for r in fake.requests] == ["message/send", "tasks/get"]
+
+
+def test_peer_terminal_failure_is_preserved_and_local_timeouts_are_unknown():
+    from a2n_sdk.task_view import task_view
+    for reason in ("TIMEOUT", "INTERRUPTED", "DELIVERY_UNKNOWN"):
+        view = task_view(CallOutcome(ok=False, task_id="a", state=reason, metadata={
+            "remote_terminal": False, "remote_effect_unknown": True}))
+        assert view["status"]["state"] == "unknown"
+        assert A2AUpstream._task_response(view, "a", "").state == "DELIVERY_UNKNOWN"
+    for meta in ({"a2nState": "FAILED"}, {"a2nState": "TIMEOUT", "remote_terminal": True},
+                 {"a2nState": "TIMEOUT", "remote_effect_unknown": False}):
+        response = A2AUpstream._task_response({"status": {"state": "failed"}, "metadata": meta}, "a", "")
+        assert response.state == "FAILED" and response.metadata["remote_terminal"]
+
+
 def test_task_query_http_rpc_and_identity_errors_are_unknown_not_execution_failures(monkeypatch):
     from a2n_sdk.trade_facts import axes
     responses = [(403, {"error": "not authorized"}), (404, {"error": "task unavailable"}),

@@ -37,7 +37,7 @@ $a2nParsedIP = $null
 if (-not [Net.IPAddress]::TryParse($HostAddress, [ref]$a2nParsedIP) -or $a2nParsedIP.AddressFamily -ne [Net.Sockets.AddressFamily]::InterNetwork) { throw 'Specify the current LAN IPv4 address with -HostAddress.' }
 if (-not (Get-NetIPAddress -AddressFamily IPv4 | Where-Object IPAddress -eq $HostAddress)) { throw 'HostAddress must belong to this computer.' }
 $a2nEnvironment = Join-Path $a2nRoot '.tmp\acceptance.env'
-if (-not (Test-Path -LiteralPath $a2nEnvironment)) { throw 'Create the initial Docker nodes with scripts/docker_acceptance.py first; its existing storage key is required.' }
+if (-not (Test-Path -LiteralPath $a2nEnvironment)) { throw 'Recover the existing storage key or initialize new nodes with scripts/docker_acceptance.py --init-network.' }
 $a2nEnvironmentText = (Get-Content -LiteralPath $a2nEnvironment -Raw).TrimEnd() + "`nA2N_NETWORK_HOST=$HostAddress`nA2N_NETWORK_SERVER_BASE=$ServerBase`nA2N_NETWORK_SERVER_ALLOW=$a2nServerAllow`n"
 [IO.File]::WriteAllText((Join-Path $a2nRoot '.tmp\network.env'), $a2nEnvironmentText, (New-Object System.Text.UTF8Encoding($false)))
 $a2nDesktopHome = & $a2nPython -c 'from a2n_node.product_cli import default_home; print(default_home())'
@@ -72,7 +72,7 @@ if ($a2nDesktopRunning -and $RestartDesktop) {
     } while ((Get-Date) -lt $a2nStopDeadline)
     if ($a2nOldListening) { throw 'Desktop node has not finished stopping.' }
 }
-& docker compose -f docker/acceptance.yaml -f docker/network.yaml --env-file .tmp/network.env up -d --no-build
+& docker compose -f docker/acceptance.yaml -f docker/network.yaml --env-file .tmp/network.env up -d --no-build node-a node-b node-c
 if ($LASTEXITCODE -ne 0) { throw 'Docker node startup failed.' }
 & $a2nPython @a2nHealthArgs
 if ($LASTEXITCODE -ne 0) {

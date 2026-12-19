@@ -6,12 +6,12 @@ def task_view(outcome, context_id: str = "") -> dict:
                "AUTH-REQUIRED": "auth-required", "UNKNOWN": "unknown",
                # 上游 408/5xx 说明"交付结果未知"，不是业务失败 —— 线上状态必须与
                # metadata.a2nState 同一口径，不能在这里偷偷落成 failed。
-               "DELIVERY_UNKNOWN": "unknown",
+               "DELIVERY_UNKNOWN": "unknown", "TIMEOUT": "unknown", "INTERRUPTED": "unknown",
                # A2A has no standard "cancel requested" state.  Keep the wire
                # state honest (still working) and expose the local request in metadata.
                "CANCEL_REQUESTED": "working"}
     terminal = {"CANCELED": "canceled", "CANCELLED": "canceled",
-                "REJECTED": "rejected", "FAILED": "failed", "INTERRUPTED": "failed"}
+                "REJECTED": "rejected", "FAILED": "failed"}
     state = pending.get(outcome.state, terminal.get(
         outcome.state, "completed" if outcome.ok else "failed"))
     # A remote A2A server may allocate/replace the context.  Expose that value

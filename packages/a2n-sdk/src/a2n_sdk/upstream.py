@@ -250,15 +250,18 @@ class A2AUpstream:
         remote_id = str(task.get("id") or "")
         remote_context = str(task.get("contextId") or request.context_id or "")
         state = self._state(task)
-        settled = {"completed", "failed", "rejected", "canceled", "cancelled"}
+        # A peer may have stopped waiting without a delivery verdict. Further
+        # reads must be explicit, using the same remote id and no second send.
+        stop_polling = {"completed", "failed", "rejected", "canceled", "cancelled",
+                        "delivery_unknown"}
         caller_action = {"input-required", "auth-required"}
-        if state not in settled | caller_action:
+        if state not in stop_polling | caller_action:
             if not remote_id:
                 return CallResponse.failure(
                     "A2A 非终态任务缺少 id，无法继续查询", state="PROTOCOL_ERROR",
                     metadata={"a2a_task": task})
             sequence = 0
-            while state not in settled | caller_action:
+            while state not in stop_polling | caller_action:
                 remaining = deadline - time.monotonic()
                 if remaining <= 0:
                     return self._poll_timeout(task, remote_id, remote_context)
@@ -349,7 +352,7 @@ class A2AUpstream:
                 "A2A 任务控制返回了不同的任务 id", state="PROTOCOL_ERROR",
                 metadata={"expected_task_id": remote_task_id,
                           "a2a_task": response, "rpc_method": method}), method)
-        if self._state(response) not in {"submitted", "working", "input-required", "auth-required",
+        if self._state(response) not in {"submitted", "working", "input-required", "auth-required", "delivery_unknown",
                                        "completed", "failed", "rejected", "canceled", "cancelled"}:
             return self._query_failure(CallResponse.failure(
                 "A2A 任务控制没有返回有效的任务状态", state="PROTOCOL_ERROR",
@@ -382,6 +385,11 @@ class A2AUpstream:
                     "a2a_context_id": remote_context,
                     "remote_terminal": state in {
                         "completed", "failed", "rejected", "canceled", "cancelled"}}
+        if state == "delivery_unknown":
+            metadata.update({"remote_effect_unknown": True, "replay_safe": False,
+                             "same_task_replay": "returns_recorded_outcome"})
+            return CallResponse.failure(task.get("error") or "DELIVERY_UNKNOWN",
+                                        state="DELIVERY_UNKNOWN", metadata=metadata)
         if witness_offer is not None:
             metadata["witness_offer"] = witness_offer
         anchor = (task.get("metadata") or {}).get("a2nPublicTradeAnchor")
@@ -403,8 +411,18 @@ class A2AUpstream:
 
     @staticmethod
     def _state(task: dict) -> str:
-        return str(((task.get("status") or {}).get("state") or task.get("state")
-                    or "unknown")).lower()
+        state = str(((task.get("status") or {}).get("state") or task.get("state")
+                     or "unknown")).lower()
+        # Older peers encoded timeouts and interruptions as 'failed'. Allow
+        # their explicit uncertainty marker, never a generic failure or an
+        # unqualified A2A 'unknown' (which can still progress through polling).
+        meta = task.get("metadata")
+        if (state in {"unknown", "failed"} and isinstance(meta, dict)
+                and meta.get("a2nState") in ("DELIVERY_UNKNOWN", "TIMEOUT", "INTERRUPTED")
+                and meta.get("remote_terminal") is not True
+                and (state == "unknown" or meta.get("remote_effect_unknown") is True)):
+            return "delivery_unknown"
+        return state
 
     @staticmethod
     def _poll_timeout(task: dict, remote_id: str, remote_context: str) -> CallResponse:

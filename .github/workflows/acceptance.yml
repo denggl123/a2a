@@ -108,10 +108,15 @@ jobs:
           docker compose -f docker/testchain.yaml up -d --build
       - name: Verify real transfer and restart persistence
         run: python scripts/payment_testchain_check.py --restart
+      - name: Check discovery, ten public samples, payment boundary and recovery on three fresh peers
+        run: python scripts/docker_acceptance.py --no-build --image a2n-node-test
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: local-payment-chain-evidence
-          path: artifacts/payment-testchain-restart.json
+          path: |
+            artifacts/payment-testchain-restart.json
+            .tmp/acceptance/docker-acceptance.json
+          include-hidden-files: true
           if-no-files-found: error
       - name: Stop test environment
         if: always()

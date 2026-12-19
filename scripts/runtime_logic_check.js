@@ -75,7 +75,7 @@ globalThis.tax = { SKILL_CATEGORY, CATEGORY_ORDER, CATEGORY_REST, BROWSE_SEED };
 globalThis.fns = { skillCat, skillIds, skillNames, tagsOf, regionOf, acceptsOf,
   priceState, priceList, priceText, attestedOf, srcLabel, payLabel, cardKey,
   discFiltered, discSorted, cnyPrice, browseSkills, money, pricesOf, price,
-  statusLabel, unknownState, openDisputeFor,
+  statusLabel, unknownState, openDisputeFor, callsTable, viewOriginal,
   trialOf, trialBlock, sampleBlock, projTrial, fmtTime,
   evidenceOf, samplesUrlOf, renderSamples,
   fbMine, fbTheirs, fbDims, fbScoreText, fbBadge, feedbackTable,
@@ -218,9 +218,15 @@ ok('取消中≠已取消（前者待确认）',
    /待确认/.test(fns.statusLabel('CANCEL_REQUESTED')) && fns.statusLabel('CANCELED') === '已取消',
    fns.statusLabel('CANCEL_REQUESTED') + ' / ' + fns.statusLabel('CANCELED'));
 ok('unknownState 只认「已发出未确认」',
-   fns.unknownState('DELIVERY_UNKNOWN') && fns.unknownState('INTERRUPTED') &&
+   fns.unknownState('DELIVERY_UNKNOWN') && fns.unknownState('INTERRUPTED') && fns.unknownState('TIMEOUT') &&
    fns.unknownState('CANCEL_REQUESTED') && !fns.unknownState('SETTLED') &&
    !fns.unknownState('FAILED') && !fns.unknownState('COMPLETED'));
+for(const s of ['TIMEOUT','INTERRUPTED','DELIVERY_UNKNOWN','CANCEL_REQUESTED']){
+  const row=fns.callsTable([{state:s,scope:'peer',task_id:'order-7',updated:1}],'requester');
+  ok(s+' 提醒查原单，保留原始任务号',row.includes('查原单')&&row.includes('查询不会重新下单')&&row.includes('data-task="order-7"'));
+}
+const deliveredRow=fns.callsTable([{state:'COMPLETED',scope:'peer',task_id:'order-8',updated:1}],'requester');
+ok('已交付保留查看交付',deliveredRow.includes('查看交付')&&!deliveredRow.includes('查原单'));
 eq('未填状态 → 未知', fns.statusLabel(''), '未知');
 eq('没登记的状态如实回显，不猜', fns.statusLabel('SOMETHING_NEW'), 'SOMETHING_NEW');
 
@@ -813,6 +819,17 @@ ok('查不到的支付状态返回 null，界面回退原协议值而不是编�
   releaseRead({version:'old'});
   await Promise.all([poll,writer,another]);
   eq('写入完成前的旧快照不会遮住刚保存的记录',reads,['old','new']);
+  const taskReads=[];
+  const originalShow=ctx.show;
+  ctx.show=()=>{};
+  coord.setRequest(async(path,body)=>{
+    taskReads.push([path,body?.method,body?.params?.id]);
+    return body?{result:{status:{state:'completed'}}}:{version:'queried'}
+  });
+  await fns.viewOriginal('peer/test','original-7');
+  eq('查原单仅查询一次并刷新列表',taskReads,[['/a2a/peer%2Ftest','tasks/get','original-7'],['/v1/runtime',undefined,undefined]]);
+  eq('查询后显示最新状态',reads.at(-1),'queried');
+  ctx.show=originalShow;
   ctx.render=originalRender;
   // 真跑表单：未交付不可评质量；无争议不可评处理体验。
   coord.setRequest(async () => ({metadata:{technical_delivery:false}}));
