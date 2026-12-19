@@ -15,7 +15,7 @@ from .ports import (AcceptancePort, AgentTarget, CallOutcome, CallRequest,
                     CallResponse, SettlementPort, TransportPort)
 from .projection import (Signer, local_projection, stable_service_id,
                          supply_projection)
-from .upstream import (A2AUpstream, AgentBinding, BindingTable,
+from .upstream import (A2AUpstream, A2AV1Upstream, AgentBinding, BindingTable,
                        CallableUpstream, HttpJsonUpstream)
 
 
@@ -158,8 +158,26 @@ class NodeRuntime:
         if protocol == "mcp":
             from .mcp import MCPUpstream
             return MCPUpstream(endpoint, allowed_tools=[s['id'] for s in (source_card or {}).get('skills', [])], **kw)
-        return A2AUpstream(endpoint, **kw) if protocol == "a2a" \
-            else HttpJsonUpstream(endpoint, **kw)
+        if protocol == "a2a":
+            from .a2a_v1 import select_interface
+            if not endpoint:
+                raise ValueError("A2A_URL_INVALID: A2A 地址必须是 http:// 或 https://")
+            interface = select_interface(source_card or {}, endpoint)
+            if interface.version == "1.0":
+                return A2AV1Upstream(interface, **kw)
+            return A2AUpstream(endpoint, **kw)
+        return HttpJsonUpstream(endpoint, **kw)
+
+    def retain_unsupported_mount(self, config: dict, error: ValueError) -> AgentBinding:
+        """Keep an old unsupported binding visible without executing or advertising it."""
+        reason = str(error)
+        return self.bindings.add(AgentBinding(
+            service_id=self._valid_id(config["service_id"]),
+            source_card=copy.deepcopy(config["source_card"]),
+            upstream=CallableUpstream(lambda _: CallResponse.failure(reason, state="PROTOCOL_ERROR")),
+            source_kind=config.get("source_kind", "auto"), account_ref=config.get("account_ref"),
+            enabled=False, metadata={**config.get("metadata", {}), "protocol": "a2a",
+                                     "endpoint": config.get("endpoint"), "mount_error": reason}))
 
     def mount_http(self, source_card: dict[str, Any], endpoint: str, *,
                    protocol: str = "a2a", service_id: str | None = None,
@@ -223,6 +241,7 @@ class NodeRuntime:
                             **copy.deepcopy(metadata or {}),
                             "protocol": protocol, "endpoint": endpoint,
                             "endpoint_scope": detected}
+        binding.metadata.pop("mount_error", None)
         return binding
 
     def project_binding(self, service_id: str, *, public_base: str | None = None) -> dict[str, Any]:
@@ -492,6 +511,7 @@ class NodeRuntime:
                 "source_kind": binding.source_kind,
                 "source_url": source.get("url"),
                 "upstream_url": binding.metadata.get("endpoint") or source.get("url"),
+                **({"mount_error": binding.metadata["mount_error"]} if binding.metadata.get("mount_error") else {}),
                 "account_ref": binding.account_ref,
                 "enabled": binding.enabled,
                 "accepts": source.get("accepts") or ext.get("accepts") or [],

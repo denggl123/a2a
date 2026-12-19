@@ -1,7 +1,7 @@
-<!-- source: ddd97566e40b -->
+<!-- source: 48aeecdc2e0a -->
 # Current project status and the development mainline
 
-Updated on 2026-12-18 for the 0.2.0b9 [public source preview](PILOT.en.md). Historical designs and acceptance reports retain their original dates. Each test and deployment has its own record.
+Updated on 2026-12-19 for the 0.2.0b10 [public source preview](PILOT.en.md). Historical designs and acceptance reports retain their original dates. Each test and deployment has its own record.
 
 ## 1. Product position and value
 
@@ -90,6 +90,6 @@ The current split of tools is in [the script entry point](../scripts/README.en.m
 1. **Small real pilot**: services with genuine demand, explicit reviews from real people, and retraction; track search through selection, delivery, objection and reuse, and never invent dates or identities to reach a calibration threshold.
 2. **Public network and reliability**: independent computers, carriers and NAT; verify level-by-level discovery, the mailbox, path changes, reconnection after a drop, backup restore and long-running operation; handle unfinished original orders against the real evidence.
 3. **Governance verification**: dispute support volume, contribution caps on repeat relationships, and multi-identity attacks; watch for collateral damage before deciding whether to take opportunity limits out of shadow mode.
-4. **Open integration and distribution**. The separately published MCP Everything server, an A2A 0.3 compatibility endpoint and an MCP client have been tested. Validate independent providers' real workloads and installations on other machines. Check remote acceptance and publisher signatures against the [release rules](RELEASING.en.md).
+4. **Open integration and distribution**. The separately published MCP Everything server, A2A 0.3 and 1.0 JSON-RPC endpoints and an MCP client have been tested. Validate independent providers' real workloads and installations on other machines. Check remote acceptance and publisher signatures against the [release rules](RELEASING.en.md).
 
 The main work of the next stage is trustworthy operation and user validation. Adding another payment theory, rebuilding a second platform, or forcing a personalisation model to start on assistant data would all drift away from the current mainline.

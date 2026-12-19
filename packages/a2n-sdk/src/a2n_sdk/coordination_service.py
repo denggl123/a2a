@@ -36,6 +36,18 @@ class SearchError(CoordinationError):
         return {"code": self.code, "error": str(self), **self.details}
 
 
+def _node_id(source):
+    return source.get("node_did") or (source.get("record") or {}).get("node_did") or ""
+
+
+def _first_page(action):
+    return action["kind"] == "find" and not action.get("cursor")
+
+
+def _channel(source):
+    return (_node_id(source), source.get("endpoint", ""))
+
+
 def parse_spec(body):
     data = dict(body)
     for name in ("round_budget", "total_budget"):
@@ -223,19 +235,23 @@ class CoordinationService:
                 row["ledger"] = BudgetLedger(budget).to_dict()
                 row["ledger"]["used"]["candidate_limit"] = len(row["candidates"])
                 row["snapshot"]["round"] += 1
-                # Reconnect roots when the previous scope was exhausted/offline.
-                if not row["frontier"]:
-                    row["frontier"] = [{"kind": "find", "source": s, "depth": 0, "cursor": ""}
-                                       for s in self.network.roots(row["spec"]["skill"])[:32]]
+                # Preserve pages and outstanding card reads. A fresh traversal must
+                # be able to follow a previously seen referral to renew its lease.
+                now = time.time()
+                if not row["frontier"] or any(item["routes"] and all(r["expires_at"] <= now for r in item["routes"])
+                                              for item in row["candidates"].values()):
+                    # A new traversal starts with the configured roots again.
+                    # Fairness counters belong to a traversal, not the lifetime
+                    # of the search. Never reset the separately charged ledgers.
+                    row["source_turns"] = {}
+                    queued = {_channel(a["source"]) for a in row["frontier"] if _first_page(a)}
+                    for source in self.network.roots(row["spec"]["skill"])[:32]:
+                        target = _channel(source)
+                        if target not in queued and len(row["frontier"]) < 512:
+                            queued.add(target)
+                            row["frontier"].append({"kind": "find", "source": source, "depth": 0, "cursor": ""})
                     row["visited"] = []
-                elif any(item["routes"] and all(r["expires_at"] <= time.time() for r in item["routes"])
-                         for item in row["candidates"].values()):
-                    # Continue the queue and revalidate stale channels through known authenticated roots.
-                    queued = {a["source"].get("endpoint") for a in row["frontier"] if a["kind"] == "find"}
-                    row["frontier"].extend({"kind": "find", "source": source, "depth": 0, "cursor": ""}
-                                           for source in self.network.roots(row["spec"]["skill"])[:32]
-                                           if source.get("endpoint") not in queued)
-                    row["frontier"] = row["frontier"][:512]
+                    row["failed_channels"] = []
                 self._state(row, "RUNNING" if row["frontier"] else "ISOLATED")
             elif action == "evaluate":
                 self._evaluate(row)
@@ -287,7 +303,17 @@ class CoordinationService:
 
     def _evaluate(self, row):
         spec = parse_spec(row["spec"])
-        decision = self.policy_factory(spec).evaluate(copy.deepcopy(list(row["candidates"].values())),
+        # Keep expired declarations in the catalogue for diagnosis, but do not
+        # stop discovery on a version that has no unexpired matching route.
+        now = time.time()
+        usable = []
+        for item in row["candidates"].values():
+            routes = [r for r in item["routes"] if r["expires_at"] > now]
+            live = {r["route_card_hash"] for r in routes}
+            cards = [c for c in item["cards"] if c["card_hash"] in live]
+            if cards:
+                usable.append({**item, "routes": routes, "cards": cards})
+        decision = self.policy_factory(spec).evaluate(copy.deepcopy(usable),
                                                       row["snapshot"]["spec_version"],
                                                       BudgetLedger.from_dict(row["ledger"]).remaining())
         row["decision"] = decision.to_dict()
@@ -296,6 +322,10 @@ class CoordinationService:
             self._state(row, "SATISFIED", "LOCAL_POLICY")
         elif decision.decision == "NEEDS_INPUT":
             self._state(row, "PAUSED", "LOCAL_POLICY_NEEDS_INPUT")
+        elif row["snapshot"]["state"] == "SATISFIED":
+            # Re-evaluation is local only. Wait for an explicit resume before
+            # consuming more network budget to renew expired routes.
+            self._state(row, "PAUSED", "LOCAL_POLICY_CONTINUE")
 
     def _spawn(self, sid):
         with self._lock:
@@ -388,7 +418,7 @@ class CoordinationService:
                                     row["total_ledger"]["total"]["introduction_depth"] if row["total_ledger"] else 16)
                     def source_id(action):
                         source = action["source"]
-                        return source.get("node_did") or (source.get("record") or {}).get("node_did") or source.get("endpoint", "")
+                        return _node_id(source) or source.get("endpoint", "")
                     turns = row.setdefault("source_turns", {})
                     eligible = min((i for i, a in enumerate(row["frontier"]) if a["depth"] <= depth_cap),
                                    key=lambda i: (turns.get(source_id(row["frontier"][i]), 0),
@@ -447,6 +477,12 @@ class CoordinationService:
                     row["snapshot"]["progress_revision"] += 1
                     if error:
                         row["errors"] = (row["errors"] + [{"source": action["source"], "error": error}])[-32:]
+                        if _first_page(action) and _node_id(action["source"]):
+                            # A failed path is not a visited peer. A later referral
+                            # may still supply a working path to that same peer.
+                            failed = row.setdefault("failed_channels", [])
+                            failed.append(list(_channel(action["source"])))
+                            row["failed_channels"] = failed[-512:]
                         if (error.split(":", 1)[0] == "CURSOR_EXPIRED"
                                 and action["kind"] == "find" and action.get("cursor")):
                             # Re-read the authenticated source within the same budget.
@@ -457,6 +493,15 @@ class CoordinationService:
                                 row["frontier"].append({**action, "cursor": ""})
                     elif result:
                         source = result.get("source", action["source"])
+                        # A configured URL may only reveal its identity after a
+                        # verified reply. Drop duplicate first pages at that point,
+                        # never on a failed request, a card read or a later page.
+                        did = _node_id(source)
+                        if _first_page(action) and did:
+                            if did not in row["visited"]:
+                                row["visited"].append(did)
+                            row["frontier"] = [a for a in row["frontier"]
+                                               if not (_first_page(a) and _node_id(a["source"]) == did)]
                         entries = [{"card": card, "source": source} for card in result.get("cards", [])]
                         entries.extend(result.get("entries", []))
                         for entry in entries[:256]:
@@ -469,12 +514,15 @@ class CoordinationService:
                         if result.get("next_cursor"):
                             pending.append({"kind": "find", "source": source, "depth": action["depth"],
                                             "cursor": result["next_cursor"]})
+                        queued = {_channel(a["source"]) for a in row["frontier"] if _first_page(a)}
+                        queued.update(tuple(key) for key in row.get("failed_channels", []))
                         for target in result.get("referrals", [])[:8]:
-                            identity = target.get("node_did")
-                            if identity and identity not in row["visited"]:
-                                row["visited"].append(identity)
-                                pending.append({"kind": "find", "source": target, "depth": action["depth"] + 1,
-                                                "cursor": ""})
+                            channel = _channel(target)
+                            if not channel[0] or channel[0] in row["visited"] or channel in queued:
+                                continue
+                            queued.add(channel)
+                            pending.append({"kind": "find", "source": target, "depth": action["depth"] + 1,
+                                            "cursor": ""})
                         row["frontier"] = (row["frontier"] + pending)[:512]
                         if entries and row["snapshot"]["state"] == "RUNNING":
                             self._evaluate(row)

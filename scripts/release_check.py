@@ -32,6 +32,7 @@ def check_metadata():
     for filename in ('README.md', 'docs/README.md', 'docs/RELEASING.md', 'docs/INTEGRATIONS.md',
                      'docs/PILOT.md', 'docs/PILOT.en.md', 'examples/first_trade.ipynb',
                      'examples/interop/a2n_mcp.py', 'examples/interop/check_stdio.py',
+                     'examples/text_inspector/check.json', 'examples/text_inspector/agent.py',
                      'docs/AUTOMATIC-SETTLEMENT.md', 'docs/PROJECT-STATUS.md', 'scripts/README.md',
                      'LICENSE', 'NOTICE', 'CONTRIBUTING.md', 'SECURITY.md', 'CHANGELOG.md'):
         if not (ROOT / filename).is_file() or (ROOT / filename).resolve() not in included:
@@ -94,7 +95,44 @@ def check_desktop(version, hashes, *, doctor=False, require_signed=False):
                     or trade['executions'] != 1 or trade['public_samples'] != 1
                     or not trade['replay_reused'] or trade['settlement'] != 'NOT_REQUIRED'):
                 raise ValueError('The packaged first trade did not produce the expected public sample')
-    return {'sha256': checksum, 'signed': bool(signature), 'doctor': doctor, 'first_trade': doctor}
+            check_provider(path, Path(tmp), version)
+    return {'sha256': checksum, 'signed': bool(signature), 'doctor': doctor,
+            'first_trade': doctor, 'provider_check': doctor}
+
+
+def check_provider(executable, directory, version):
+    """Require the packaged CLI to make one real call to an isolated local service."""
+    import importlib.util
+    import threading
+    from http.server import ThreadingHTTPServer
+
+    example = ROOT / 'examples/text_inspector'
+    spec = importlib.util.spec_from_file_location('release_text_inspector', example / 'agent.py')
+    agent = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(agent)
+    with ThreadingHTTPServer(('127.0.0.1', 0), agent.Handler) as server:
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            for execute in (False, True):
+                out = directory / ('delivery.json' if execute else 'offline.json')
+                args = [str(executable), 'check-provider', '--case', str(example / 'check.json'),
+                        '--endpoint', f'http://127.0.0.1:{server.server_port}/invoke', '--report', str(out)]
+                subprocess.run(args + (['--execute'] if execute else []), check=True, timeout=120)
+                raw = out.read_text(encoding='utf-8')
+                check_result = json.loads(raw)
+                if (not check_result['ok'] or check_result['version'] != version
+                        or check_result['executions'] != int(execute)
+                        or agent.Handler.counts['requests'] != int(execute)
+                        or any(s in raw for s in ('Hello', '127.0.0.1', 'did:a2n:', 'task_id'))):
+                    raise ValueError('Unexpected packaged provider check')
+            if (not check_result['expected_matched'] or not check_result['verified_delivery']
+                    or not check_result['replay_reused'] or check_result['public_samples'] != 1
+                    or check_result['settlement'] != 'NOT_REQUIRED'):
+                raise ValueError('Provider check did not verify a single free delivery')
+        finally:
+            server.shutdown()
+            thread.join(5)
 
 
 def main(argv=None):

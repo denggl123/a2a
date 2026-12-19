@@ -114,6 +114,10 @@ table.tbl.cmp-tbl .cmp>div{white-space:nowrap}
     <p class="hint" id="sampleRule"><span data-i18n="rt.sell.sample_rule_a"></span><strong data-i18n="rt.sell.sample_rule_b"></strong><span data-i18n="rt.sell.sample_rule_c"></span></p>
     <label for="agentDescription" data-i18n="rt.sell.description_label"></label><input id="agentDescription" data-i18n-placeholder="rt.sell.description_placeholder">
     <label for="endpoint" data-i18n="rt.sell.endpoint_label"></label><input id="endpoint" type="url" data-i18n-placeholder="rt.sell.endpoint_placeholder">
+    <div id="a2aCardPreview" hidden>
+      <button type="button" id="a2aPreview" data-i18n="integrations.a2a_preview"></button>
+      <p class="hint" id="a2aPreviewState" aria-live="polite"></p>
+    </div>
     <div class="formgrid"><div><label for="protocol" data-i18n="rt.sell.protocol_label"></label><select id="protocol"><option value="a2a">A2A</option><option value="json" data-i18n="rt.sell.protocol_json"></option></select></div><div><label for="bindingAccount" data-i18n="rt.sell.account_label"></label><select id="bindingAccount" class="accounts"></select></div></div>
     <label class="bar" style="justify-content:flex-start"><input id="publishNow" type="checkbox" checked style="width:auto"> <span data-i18n="rt.sell.publish_now"></span></label>
     <p class="hint" id="publishHint" data-i18n="rt.sell.publish_hint"></p><button data-i18n="rt.sell.save_btn"></button>
@@ -172,7 +176,7 @@ function switchLocale(name){
   if(typeof location!=='undefined'&&location.reload)location.reload();
   return true;
 }
-let snapshot={bindings:[],projections:[],accounts:[],recent_calls:[],settlements:[],disputes:[],dispute_counts:{},feedback:[],feedback_counts:{},trials:{},trial_counts:{},network:[]}, found=[], refreshing=false;
+let snapshot={bindings:[],projections:[],accounts:[],recent_calls:[],settlements:[],disputes:[],dispute_counts:{},feedback:[],feedback_counts:{},trials:{},trial_counts:{},network:[]}, found=[], refreshing=null, refreshQueued=null;
 function notice(text,bad=false){$('#notice').textContent=text||'';$('#notice').className=bad?'error':'';}
 async function request(path,body,headers={}){const options={method:body===undefined?'GET':'POST',headers:{'Content-Type':'application/json',...headers},signal:AbortSignal.timeout(35000)};if(body!==undefined)options.body=JSON.stringify(body);const r=await fetch(path,options);
 if(r.headers.get('Content-Type')?.startsWith('text/event-stream')){const reader=r.body.getReader(),decoder=new TextDecoder();let buffer='',result=null,received=0;while(true){const part=await reader.read();if(part.done)break;received+=part.value.length;if(received>16777216){await reader.cancel();throw Error(I18N.t('rt.err.too_large'))}buffer+=decoder.decode(part.value,{stream:true});let end;while((end=buffer.indexOf('\n\n'))>=0){const record=buffer.slice(0,end);buffer=buffer.slice(end+2);for(const line of record.split('\n'))if(line.startsWith('data:')){const frame=JSON.parse(line.slice(5));if(frame.event==='progress')document.dispatchEvent(new CustomEvent('a2n:progress',{detail:{path,delta:frame.delta}}));else if(frame.event==='result'){if(frame.status>=400)throw Error(I18N.errorText(frame.data?.error||I18N.t('rt.err.result_pending')));result=frame.data}}}}if(result===null)throw Error(I18N.t('rt.err.no_result'));return result;}
@@ -399,7 +403,31 @@ function render(){const pubs=snapshot.published||[],channels=snapshot.channels||
 $('#projections').innerHTML=snapshot.projections.map(p=>{const n=(snapshot.network||[]).find(x=>x.target===p.projection_id),lat=n?(n.reachable?`${n.rtt_ms} ms`:I18N.t('rt.render.unreachable')):I18N.t('rt.render.measuring');return `<article class="agent"><div class="bar"><h3>${esc(p.name||p.projection_id)}</h3><span class="grow"></span><span class="badge">${esc(lat)}</span></div><p class="muted">${esc(p.description||I18N.t('rt.render.proj_desc'))}</p><div class="facts"><span class="fact">${esc((p.skills||[]).join(' / ')||I18N.t('rt.agent.no_skills'))}</span><span class="fact">${esc(viewPrice(p))}</span></div>${projTrial(p)}${spark(n)}<code title="${esc(p.url)}">${esc(p.url)}</code><div class="actions"><button data-card="${esc(p.projection_id)}">${esc(I18N.t('rt.render.copy_card'))}</button><button class="ghost" data-try="${esc(p.projection_id)}">${esc(I18N.t('rt.render.try'))}</button>${p.samples_url?`<button class="ghost" data-samples="${esc(p.samples_url)}">${esc(I18N.t('rt.render.samples'))}</button>`:'<span class="fact">'+esc(I18N.t('rt.render.samples_unknown'))+'</span>'}<button class="ghost" data-probe="${esc(p.projection_id)}">${esc(I18N.t('rt.render.speed'))}</button><button class="ghost" data-refresh-projection="${esc(p.projection_id)}">${esc(I18N.t('rt.render.refresh_addr'))}</button><button class="danger" data-remove-projection="${esc(p.projection_id)}">${esc(I18N.t('rt.render.remove'))}</button></div></article>`}).join('')||'<div class="empty">'+esc(I18N.t('rt.render.no_proj'))+'</div>';
 $('#bindings').innerHTML=snapshot.bindings.map(b=>{const pub=pubs.find(p=>p.service_id===b.service_id),pubState=pub?I18N.t(pub.state==='paused'?'rt.render.pub_paused':'rt.render.pub_on'):I18N.t('rt.render.pub_off');return `<article class="agent"><div class="bar"><h3>${esc(b.name||b.service_id)}</h3><span class="grow"></span><span class="badge ${b.enabled?'':'warn'}">${esc(b.enabled?I18N.t('rt.render.accepting'):I18N.t('rt.render.paused'))}</span></div><p class="muted">${esc(b.description||I18N.t('rt.render.binding_desc'))} · ${esc(b.source_kind==='remote'?I18N.t('rt.render.remote'):I18N.t('rt.render.local'))}</p><div class="facts"><span class="fact">${esc((b.skills||[]).join(' / ')||I18N.t('rt.agent.no_skills'))}</span><span class="fact">${esc(viewPrice(b))}</span><span class="fact">${esc(pubState)}</span></div>${trialBlock(b.service_id)}<code title="${esc(b.upstream_url||b.source_url||'')}">${esc(I18N.t('rt.render.upstream',{url:b.upstream_url||b.source_url||I18N.t('rt.render.upstream_unset')}))}</code><div class="actions"><button data-card="${esc(b.service_id)}">${esc(I18N.t('rt.render.card_btn'))}</button><button class="ghost" data-toggle="${esc(b.service_id)}" data-enabled="${!b.enabled}">${esc(b.enabled?I18N.t('rt.render.pause'):I18N.t('rt.render.resume'))}</button>${pub?`<button class="ghost" data-unpublish="${esc(b.service_id)}">${esc(I18N.t('rt.render.unpublish'))}</button>`:`<button class="ghost" data-publish="${esc(b.service_id)}">${esc(I18N.t('rt.render.publish'))}</button>`}<button class="danger" data-remove-binding="${esc(b.service_id)}" data-published="${!!pub}">${esc(I18N.t('rt.render.uninstall'))}</button></div>${sampleBlock(b.service_id)}</article>`}).join('')||'<div class="empty">'+esc(I18N.t('rt.render.no_binding'))+'</div>';
 $('#accountsList').innerHTML=snapshot.accounts.map(a=>`<div class="bar"><span class="badge">${esc(I18N.t('rt.render.cred_count',{label:a.label||a.account_id,count:a.headers.length}))}</span><code>${esc(a.account_id)}</code><span class="grow"></span><button class="danger" data-remove-account="${esc(a.account_id)}">${esc(I18N.t('rt.render.delete'))}</button></div>`).join('')||'<p class="muted">'+esc(I18N.t('rt.render.no_account'))+'</p>';$$('select.accounts').forEach(e=>{const old=e.value;e.innerHTML='<option value="">'+esc(I18N.t('rt.render.no_account_opt'))+'</option>'+snapshot.accounts.map(a=>`<option value="${esc(a.account_id)}">${esc(a.label||a.account_id)}</option>`).join('');e.value=old});const useIds=new Set(snapshot.projections.map(p=>p.projection_id)),sellIds=new Set(snapshot.bindings.map(b=>b.service_id));$('#consumerCalls').innerHTML=callsTable((snapshot.recent_calls||[]).filter(c=>useIds.has(c.scope)),'requester');$('#providerCalls').innerHTML=callsTable((snapshot.recent_calls||[]).filter(c=>sellIds.has(c.scope)),'node');renderNetwork();renderSettlements();renderDisputes();renderFeedback();renderPublic();renderConnect()}
-async function refresh(){if(refreshing)return;refreshing=true;try{const t=performance.now();snapshot=await request('/v1/runtime');$('#localRtt').textContent=Math.round(performance.now()-t)+' ms';render()}catch(e){$('#connection').textContent=I18N.t('rt.render.offline');$('#connection').className='badge warn';notice(e.message,true)}finally{refreshing=false}}
+async function readRuntime(){
+  try{
+    const t=performance.now();
+    snapshot=await request('/v1/runtime');
+    $('#localRtt').textContent=Math.round(performance.now()-t)+' ms';
+    render();
+  }catch(e){
+    $('#connection').textContent=I18N.t('rt.render.offline');
+    $('#connection').className='badge warn';
+    notice(e.message,true);
+  }
+}
+function refresh(){
+  // A read already in flight may predate a completed write. Coalesce
+  // overlapping writers, then wait for a fresh read before enabling the form.
+  if(refreshing){
+    if(!refreshQueued)refreshQueued=refreshing.then(()=>{
+      refreshQueued=null;
+      return refresh();
+    });
+    return refreshQueued;
+  }
+  refreshing=readRuntime().finally(()=>{refreshing=null;});
+  return refreshing;
+}
 function form(id,action){$(id).addEventListener('submit',async e=>{e.preventDefault();const b=e.submitter;b.disabled=true;try{await action();await refresh()}catch(err){notice(err.message,true)}finally{b.disabled=false}})}
 form('#searchform',async()=>{await searchCoordination($('#skill').value.trim())});
 /* 浏览 = 按已知能力清单逐条查再合并。**如实标注**：这是本节点已知的能力清单，
@@ -445,7 +473,7 @@ $('#lang').addEventListener('change',e=>switchLocale(e.target.value));
 renderLangSwitch();
 // 换语言会重载整页，重载前把当前页签记进了 sessionStorage —— 这里切回去。
 try{const saved=sessionStorage.getItem('a2n.page');if(saved&&/^(find|sell|account)$/.test(saved)&&saved!=='find'){const b=document.querySelector('.navbtn[data-page="'+saved+'"]');if(b)b.click()}}catch(e){}
-refresh();syncView();applyDisc();setInterval(()=>{if(!document.hidden)refresh()},5000);
+refresh();syncView();applyDisc();setInterval(()=>{if(!document.hidden&&!refreshing)refresh()},5000);
 </script>
 <script src="/console/coordination.js"></script>
 <script src="/console/experience.js"></script>

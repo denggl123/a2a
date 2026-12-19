@@ -12,6 +12,7 @@ import json
 import os
 from pathlib import Path
 import tempfile
+from threading import Lock
 import time
 import uuid
 
@@ -81,8 +82,8 @@ def _until(check, code):
     raise RuntimeError("FIRST_TRADE_" + code)
 
 
-def _discover(buyer, seller):
-    started = buyer.search({"skill": SKILL, "preferences": {"min_candidates": 1}})
+def _discover(buyer, seller, skill=SKILL, service=SERVICE):
+    started = buyer.search({"skill": skill, "preferences": {"min_candidates": 1}})
     path = "/v1/coord/searches/" + started["search_id"]
 
     def finished():
@@ -93,7 +94,7 @@ def _discover(buyer, seller):
     _require(state["state"] == "SATISFIED" and state["budget_used"]["introduction_depth"] >= 1,
              "NO_REFERRAL")
     items = buyer.request("GET", path + "/candidates")["items"]
-    key = {"provider_did": seller.identity.did, "service_id": SERVICE}
+    key = {"provider_did": seller.identity.did, "service_id": service}
     _require(len(items) == 1 and items[0]["key"] == key and items[0]["verification"] == "CARD_VERIFIED",
              "UNVERIFIED_CARD")
     projection = buyer.request("POST", "/v1/projections", {"search_id": started["search_id"], "key": key})
@@ -103,6 +104,36 @@ def _discover(buyer, seller):
 def run(quantity=100):
     """Use a fixed catalogue and only a bounded integer, never private user text."""
     validate_quantity(quantity)
+    card = {"name": "Pack quote comparison", "version": "1.0",
+            "description": "Compare whole-pack totals for three fictional suppliers.",
+            "skills": [{"id": SKILL, "name": "Compare delivered costs"}]}
+
+    def mount(seller):
+        return seller.runtime.mount_callable(card, compare_packs, service_id=SERVICE)
+
+    return isolated_trade(mount, SKILL, SERVICE, {"quantity": quantity})
+
+
+class _CountOnce:
+    """Refuse a second upstream invocation even if the replay check regresses."""
+    def __init__(self, original, progress):
+        self.original = original
+        self.progress = progress
+        self.attempts = 0
+        self.lock = Lock()
+
+    def invoke(self, request):
+        with self.lock:
+            self.attempts += 1
+            _require(self.attempts == 1, "DUPLICATE_INVOCATION")
+            self.progress.update(execution_attempts=1, executions=None)
+        return self.original.invoke(request)
+
+
+def isolated_trade(mount, skill, service, payload, *, progress=None):
+    """Run one offer on disposable nodes, using the normal discovery and trade APIs."""
+    if progress is None:
+        progress = {}
     with tempfile.TemporaryDirectory(prefix="a2n-first-trade-") as root, ExitStack() as stack:
         home = Path(root)
         seller = _node(stack, home / "provider")
@@ -110,38 +141,34 @@ def run(quantity=100):
         owner = _node(stack, home / "buyer", neighbour)
         nodes = (seller, neighbour, owner)
         _require(len({node.identity.did for node in nodes}) == 3, "IDENTITY_COLLISION")
-        calls = 0
-
-        def execute(payload):
-            nonlocal calls
-            calls += 1
-            return compare_packs(payload)
-
-        card = {"name": "Pack quote comparison", "version": "1.0",
-                "description": "Compare whole-pack totals for three fictional suppliers.",
-                "skills": [{"id": SKILL, "name": "Compare delivered costs"}]}
-        seller.runtime.mount_callable(card, execute, service_id=SERVICE)
+        binding = mount(seller)
+        counted = _CountOnce(binding.upstream, progress)
+        binding.upstream = counted
         _until(lambda: any(r["node_did"] == seller.identity.did
                            for r in neighbour.public_coordination.known_records()), "NEIGHBOUR_TIMEOUT")
         buyer = NodeClient(owner.runtime.local_base_url, token=owner.runtime.management_token, timeout=15)
-        scope, depth = _discover(buyer, seller)
+        scope, depth = _discover(buyer, seller, skill, service)
+        progress["stage"] = "quote"
         task = uuid.uuid4().hex
         offer = buyer.request("POST", "/v1/trades/quote", {"projection_id": scope,
-            "request": {"task_id": task, "skill": SKILL, "payload": {"quantity": quantity}}})
+            "request": {"task_id": task, "skill": skill, "payload": payload}})
         _require(offer["free_reason"] == "FREE_INITIAL" and offer["payment_state"] == "NOT_REQUIRED"
                  and not offer["options"] and offer["platform_commission_minor"] == 0, "UNEXPECTED_TERMS")
-        _require(calls == 0 and not seller.trials.samples(SERVICE), "EARLY_EXECUTION")
+        _require(counted.attempts == 0 and not seller.trials.samples(service), "EARLY_EXECUTION")
         order = {"offer_id": offer["offer_id"]}
+        progress["stage"] = "delivery"
         outcome = buyer.request("POST", "/v1/trades/free-execute", order)
         _require(outcome["ok"] and outcome["metadata"].get("verified_delivery")
                  and outcome["metadata"].get("transport_route") == "signed-a2a"
                  and outcome["settlement"]["state"] == "NOT_REQUIRED", "DELIVERY_FAILED")
+        progress["stage"] = "replay"
         replay = buyer.request("POST", "/v1/trades/free-execute", order)
-        _require(replay["ok"] and replay["result"] == outcome["result"] and calls == 1, "REPLAY_FAILED")
+        _require(replay["ok"] and replay["result"] == outcome["result"] and counted.attempts == 1, "REPLAY_FAILED")
 
         # A visitor reads the public projection without a management credential.
+        progress["stage"] = "samples"
         public = NodeClient(seller.runtime.local_base_url, timeout=10)
-        samples = public.request("GET", "/public/v1/samples?service_id=" + SERVICE)
+        samples = public.request("GET", "/public/v1/samples?service_id=" + service)
         _require(samples["completed"] == samples["count"] == samples["samples_total"] == 1
                  and samples["cap"] == 10 and samples["samples"][0]["slot"] == 1
                  and samples["samples"][0]["free_reason"] == "FREE_INITIAL"
@@ -149,7 +176,7 @@ def run(quantity=100):
         ledgers = ("points_transactions", "points_journal", "payment_orders", "payment_plans", "payment_offers")
         _require(not any(n.store.count(k) for n in nodes for k in ledgers), "UNEXPECTED_SETTLEMENT")
         return {"ok": True, "version": __version__, "network": "temporary_loopback", "nodes": len(nodes),
-                "introduction_depth": depth, "card_verified": True, "executions": calls,
+                "introduction_depth": depth, "card_verified": True, "executions": counted.attempts,
                 "verified_delivery": True, "replay_reused": True, "public_samples": samples["samples_total"],
                 "sample_cap": samples["cap"], "settlement": outcome["settlement"]["state"],
                 "commission_minor": offer["platform_commission_minor"], "result": outcome["result"]}

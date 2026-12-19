@@ -1,4 +1,4 @@
-<!-- source: e536454831a2 -->
+<!-- source: da1700fafe66 -->
 # A2N coordination layer rules
 
 Version: v0.1 · established 2026-09-29, interface contract added 2026-09-30. Status: a rule design draft for development and acceptance. **Batch C0 of section 16 (contracts and stable identity) landed on 2026-10-01** (interfaces and signature primitives, see below); the remaining batches are still pre-implementation design.
@@ -152,6 +152,8 @@ A stores only the limited local graph needed to complete this exploration; it is
 
 ### 6.3 Deduplication and loop prevention
 
+Skip repeat first-page referrals for a node only after verifying its identity and reading that page in the current traversal. A failed direct route leaves alternate routes available. Distinct nodes sharing a mailbox each get a turn. Authenticate again over the working channel for subsequent pages even if the node advertises a mailbox.
+
 - Network requests are deduplicated over the short term by `request_id`; a repeated request gets the original response or an explicit statement that it was already handled.
 - Node visits are recorded by `(node_did, query_fingerprint, snapshot_revision, page_cursor)`, so different pages may still be read; "I have seen this DID" alone must not skip its later pages.
 - Pending nodes and source paths are deduplicated separately; a referral A→B→C→A does not expand A again.
@@ -159,6 +161,8 @@ A stores only the limited local graph needed to complete this exploration; it is
 - The risk of bypassing limits with many fake identities is still bounded by the per-connection, per-source and local overall quotas together; the number of DIDs must not be claimed to equal the number of independent participants.
 
 ### 6.4 Paging and breakpoints
+
+Only a card version with a live route matching its digest counts toward the local stopping policy. Expired records remain in the catalogue. If a local review no longer finds enough candidates, pause until the user resumes. On resume, an empty queue or a candidate without a live route starts a fresh traversal from known roots. Reset visit and fairness counters while retaining pending pages, cumulative consumption and total limits.
 
 Returned results must have a size limit. A page cursor binds the answering node, the request conditions, the snapshot version, the page size and the validity period; a cursor for a private session must also bind the requester. A cursor is a credential for continuing to read, not a business authorisation.
 

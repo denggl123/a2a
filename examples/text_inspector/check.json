@@ -1,0 +1,14 @@
+{
+  "protocol": "json",
+  "skill": "inspect",
+  "payload": {"text": "Hello agent.\n\nHello market."},
+  "expected": {
+    "paragraphs": 2,
+    "tokens": 4,
+    "keywords": [
+      {"token": "hello", "count": 2},
+      {"token": "agent", "count": 1},
+      {"token": "market", "count": 1}
+    ]
+  }
+}

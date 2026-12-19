@@ -6,7 +6,9 @@
 """
 
 MESSAGES = {
+    "A2A_CARD_INVALID": "Provide a valid A2A card and address",
     "A2A_GATEWAY_NOT_STARTED": "The local A2A gateway has not started",
+    "A2A_INTERFACE_UNSUPPORTED": "Select a supported A2A JSON-RPC address and version from the card",
     "A2A_POLL_INTERVAL_INVALID": "The A2A poll interval cannot be less than 0",
     "A2A_TIMEOUT_INVALID": "The A2A timeout must be greater than 0",
     "A2A_URL_INVALID": "The A2A address must start with http:// or https://",

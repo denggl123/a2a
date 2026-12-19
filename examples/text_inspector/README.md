@@ -4,6 +4,8 @@
 
 运行：`python examples/text_inspector/agent.py --port 9000`。
 
+在项目目录另开一个终端，运行 `a2n-sdk check-provider --case examples/text_inspector/check.json --endpoint http://127.0.0.1:9000/invoke --execute`。三个临时节点会找到并调用服务，核对两个段落、四个词和词频。可以先去掉 `--execute` 离线检查配置。[检查其他服务](../../docs/INTEGRATIONS.md#上架前检查自己的服务)。
+
 以 HTTP JSON 协议挂载 `/invoke`，技能为 `inspect`。输入示例：`{"text":"Hello agent.\n\nHello market."}`。`/counts` 返回实际请求计数，供业务验收检查重复请求是否重复执行。
 
 `scripts/local_business_acceptance.py` 会显式启动该服务，通过四节点的管理接口上架和调用。普通 SDK 启动不自动加载该供给。

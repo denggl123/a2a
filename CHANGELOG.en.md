@@ -1,5 +1,14 @@
-<!-- source: 5c8afd397e53 -->
+<!-- source: a728a7946292 -->
 # Changelog
+
+## 0.2.0b10 — 2026-12-19
+
+- Use `check-provider` with the included example or your own local tool. It validates offline by default. Opt in to start three temporary nodes and check one order. The anonymous report separates delivery from output matching.
+
+- Preview the JSON-RPC address and version of an A2A card locally. Sellers can use 1.0 messages, task polling and cancellation alongside 0.3. Preview makes no upstream call.
+- Save the selected account and headers when changing a binding. Retain an unsupported saved interface as a disabled binding so other services can still start.
+- Keep duplicate referrals from consuming discovery time, retain alternate paths after failure, use the working route for pagination and exclude expired routes from selection. Re-evaluate locally and let users resume.
+- Refresh the node list after saving even when an older background read is still in flight.
 
 ## 0.2.0b9 — 2026-12-18
 

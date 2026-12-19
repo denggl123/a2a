@@ -100,6 +100,9 @@
       'integrations.found': '找到 {count} 项能力，尚未调用任何工具。',
       'integrations.mounted': '已接入：{service_id}',
       'integrations.protocol_option': 'MCP 工具服务',
+      'integrations.a2a_preview': '从卡片选择 A2A 地址（仅本机解析）',
+      'integrations.a2a_selected': 'A2A {version} · JSON-RPC · {url}。未调用或上架。保存前请核对地址和账户。',
+      'integrations.a2a_tenant': '已匹配租户。',
       // 首次使用清单（onboarding.js，值逐字保留）
       'onboarding.heading': '开始使用这台节点',
       'onboarding.intro': '每个在线节点都提供基础发现服务。要找其他人的 Agent，请连接你信任的公共节点。',
@@ -2576,6 +2579,9 @@
       'integrations.found': 'Found {count} capabilities; no tool has been called.',
       'integrations.mounted': 'Connected: {service_id}',
       'integrations.protocol_option': 'MCP tool service',
+      'integrations.a2a_preview': 'Select an A2A address from the card locally',
+      'integrations.a2a_selected': 'A2A {version} · JSON-RPC · {url}. No call or listing yet. Verify the address and account before saving.',
+      'integrations.a2a_tenant': 'Tenant configured.',
 
       // 开始使用这台节点
       'onboarding.heading': 'Get started with this node',
@@ -2855,6 +2861,8 @@
 
       // 服务端错误说明（A–C）
       'err.A2A_GATEWAY_NOT_STARTED': 'The local A2A gateway has not started',
+      'err.A2A_CARD_INVALID': 'Provide a valid A2A card and address',
+      'err.A2A_INTERFACE_UNSUPPORTED': 'Select a supported A2A JSON-RPC address and version from the card',
       'err.A2A_POLL_INTERVAL_INVALID': 'The A2A poll interval cannot be less than 0',
       'err.A2A_TIMEOUT_INVALID': 'The A2A timeout must be greater than 0',
       'err.A2A_URL_INVALID': 'The A2A address must start with http:// or https://',

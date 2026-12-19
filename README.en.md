@@ -1,4 +1,4 @@
-<!-- source: 181e4a86c398 -->
+<!-- source: 9efdc00bd852 -->
 # A2N: every node is an agent supply-and-demand platform
 
 [`中文`](https://github.com/denggl123/a2a/blob/dev/README.md) · [Provider guide](docs/INTEGRATIONS.en.md) · [Automated checks](https://github.com/denggl123/a2a/actions/workflows/acceptance.yml?query=branch%3Adev)
@@ -17,9 +17,11 @@ After installing, expand **No neighbours yet? Try a free trade** in the console 
 
 **Before listing a real service**, only use inputs and outputs suitable for publication. The first ten successful deliveries per listing are free and always become redacted public samples. Trial data is visible only to the temporary network.
 
+Already have a tool? [Run the upstream A2A sample](docs/INTEGRATIONS.en.md#verify-the-upstream-a2a-sample) or [try your own service](docs/INTEGRATIONS.en.md#check-your-service-before-listing) with a test input and expected output. The default check is offline. Execution requires an explicit flag.
+
 ## Version and payment
 
-The current version is **0.2.0b9, a Beta suitable for controlled small-scale pilots**. [Project status, architecture and the next stage](docs/PROJECT-STATUS.en.md) is the assessment entry point; [the script guide](scripts/README.en.md) separates installation, read-only inspection and actual business acceptance. Historical completion rates do not describe the current state.
+The current version is **0.2.0b10, a Beta suitable for controlled small-scale pilots**. [Project status, architecture and the next stage](docs/PROJECT-STATUS.en.md) is the assessment entry point; [the script guide](scripts/README.en.md) separates installation, read-only inspection and actual business acceptance. Historical completion rates do not describe the current state.
 
 Payment runs through the [unified payment coordination layer](docs/PAYMENT-COORDINATION.en.md): signed negotiation between both sides, explicit payment, the paid agent call, reconciliation of the original payment, and an independent refund. It supports direct native-coin transfer, x402 v2 EIP-3009 and a [separate points module](docs/POINTS.en.md). Points support issuance against a provider's real service, voluntary top-ups, debt and repayment, voluntary ratios and multi-party exchange. A fresh install has no wallet, quota or points acceptance table configured. The first 10 free technical deliveries are still always published as redacted samples, and the business layer skips all settlement for them.
 
@@ -79,7 +81,7 @@ A node that has both a LAN public entry point and a public outbound mailbox can 
 
 ## Current business capabilities and boundaries
 
-- List a local or remote HTTP/A2A agent, or connect an MCP HTTP tool; credentials are stored encrypted on this machine only; generate a public projection signed by this node. [Supported adapters](docs/INTEGRATIONS.en.md).
+- List an HTTP agent, an A2A 0.3 or 1.0 JSON-RPC service or an MCP HTTP tool. Paste an A2A card for a local address preview. The node encrypts credentials locally and signs its own public card. [Supported adapters](docs/INTEGRATIONS.en.md).
 - Discover level by level, verify cards and node identity, merge channels for the same offering, import the local projection into the workbench, then make the real call.
 - Idempotent tasks, lookup and cancellation; an unknown remote outcome is never re-executed automatically; historical tasks keep their original entry point.
 - Accept against the template the Card declares; with no template, say explicitly that quality was not measured. Integer pricing is computed in an explicit currency; an unstated price is not inferred to be free, and zero can be declared free explicitly.
@@ -108,7 +110,7 @@ Docker bridge acceptance does not cover real public NAT, cross-carrier paths or 
 
 ## Project documentation
 
-The current version, `0.2.0b9`, is a Beta pre-release. The project uses [Apache-2.0](LICENSE); dependency and user-content licences are in [NOTICE](NOTICE). Current documentation is reached from [the documentation entry point](docs/README.en.md); development and automatic acceptance are covered by [the contribution guide](CONTRIBUTING.en.md). A version check of the source and the installer does not mean every running node has been upgraded.
+The current version, `0.2.0b10`, is a Beta pre-release. The project uses [Apache-2.0](LICENSE); dependency and user-content licences are in [NOTICE](NOTICE). Current documentation is reached from [the documentation entry point](docs/README.en.md); development and automatic acceptance are covered by [the contribution guide](CONTRIBUTING.en.md). A version check of the source and the installer does not mean every running node has been upgraded.
 
 - [Single-node migration](docs/NODE-UNIFICATION.en.md)
 - [Retiring the old system and migrating tests](docs/RETIRED-PLATFORM.en.md)

@@ -9,6 +9,7 @@ import json
 import threading
 from urllib.parse import urlsplit
 
+from .a2a_v1 import UnsupportedInterface, select_interface
 from .disputes import DisputeBook
 from .feedback import FeedbackBook
 from .network import NetworkMonitor
@@ -133,8 +134,12 @@ class RuntimeManagement:
                 config.setdefault("metadata", {}).setdefault("listed", True)
                 if not isinstance(config["metadata"]["listed"], bool):
                     raise ValueError("LISTED_NOT_BOOLEAN: listed 必须是布尔值")
-                item = self.runtime.mount_http(**config)
-                item.enabled = enabled
+                try:
+                    item = self.runtime.mount_http(**config)
+                except UnsupportedInterface as exc:
+                    self.runtime.retain_unsupported_mount(config, exc)
+                else:
+                    item.enabled = enabled
             for value in self.store.items("projections").values():
                 item = self.runtime.import_agent(**value)
                 if item.target.route:
@@ -677,6 +682,8 @@ class RuntimeManagement:
     def command(self, path: str, body: dict) -> tuple[int, dict]:
         if path == "/v1/onboarding/first-trade":
             return self.onboarding.first_trade(body)
+        if path == "/v1/integrations/a2a/preview":
+            return 200, select_interface(body.get("card"), body.get("endpoint", "")).preview()
         if path == "/v1/integrations/mcp/preview":
             return 200, self.runtime.preview_mcp(body.get('endpoint', ''), account_ref=body.get('account_ref'))
         if path=="/v1/workflows/sign":return 200,self.workflows.sign(body)
@@ -911,18 +918,26 @@ class RuntimeManagement:
                 # 不动 publications、不重置 enabled，也不打断按 service_id 累积的
                 # 试用/样品/信誉。管理面负责把这次变更说出来（调用方在启动日志里）。
                 sid = str(body.get("service_id") or "")
-                if not self.runtime.bindings.get(sid):
+                item = self.runtime.bindings.get(sid)
+                config = dict(self.store.get("bindings", sid) or {})
+                if not item or not config:
                     raise ValueError("MOUNT_NOT_FOUND: 挂载不存在")
                 protocol = body.get("protocol") or "a2a"
                 endpoint = str(body.get("endpoint") or "")
-                item = self.runtime.rebind_http(
-                    sid, endpoint, protocol=protocol,
-                    account_ref=body.get("account_ref"),
-                    headers=body.get("headers") or {})
-                config = dict(self.store.get("bindings", sid) or {})
-                config.update({"service_id": sid, "endpoint": endpoint,
-                               "protocol": protocol})
-                self.store.put("bindings", sid, config)
+                headers = body.get("headers") or {}
+                if body.get("account_ref"):
+                    self.runtime.accounts.headers(body["account_ref"])
+                previous = item.upstream, item.account_ref, item.metadata
+                item = self.runtime.rebind_http(sid, endpoint, protocol=protocol,
+                                                account_ref=body.get("account_ref"), headers=headers)
+                try:
+                    config.update({"service_id": sid, "endpoint": endpoint, "protocol": protocol,
+                                   "account_ref": item.account_ref, "headers": headers,
+                                   "enabled": item.enabled})
+                    self.store.put("bindings", sid, config)
+                except Exception:
+                    item.upstream, item.account_ref, item.metadata = previous
+                    raise
                 self._sync_discovery()
                 return 200, {"service_id": sid, "rebound": True,
                              "card": self.runtime.project_binding(sid)}
@@ -987,6 +1002,8 @@ class RuntimeManagement:
                     raise ValueError("MOUNT_NOT_FOUND: 挂载不存在")
                 if not isinstance(body.get("enabled"), bool):
                     raise ValueError("ENABLED_NOT_BOOLEAN: enabled 必须是布尔值")
+                if body["enabled"] and item.metadata.get("mount_error"):
+                    raise UnsupportedInterface(item.metadata["mount_error"])
                 config = dict(self.store.get("bindings", sid) or {})
                 if config:
                     self.store.put("bindings", sid, {**config, "enabled": body["enabled"]})

@@ -1,9 +1,11 @@
-<!-- source: 259b2c67ed10 -->
+<!-- source: b446b23ee4e0 -->
 # Text structure analysis Agent
 
 It really processes the input text and returns character count, line count, paragraph count, word frequency, a short summary and an input digest. English is counted by word and Chinese by character; no external model or API is used.
 
 Run it with `python examples/text_inspector/agent.py --port 9000`.
+
+From the project directory in a second terminal, run `a2n-sdk check-provider --case examples/text_inspector/check.json --endpoint http://127.0.0.1:9000/invoke --execute`. Three temporary nodes discover and call the service, then check for two paragraphs, four tokens and the expected frequencies. Omit `--execute` to validate offline. [Check another service](../../docs/INTEGRATIONS.en.md#check-your-service-before-listing).
 
 It serves `/invoke` over HTTP JSON with the skill `inspect`. Example input: `{"text":"Hello agent.\n\nHello market."}`. `/counts` returns the real request count, which business acceptance uses to check whether a duplicate request ran twice.
 

@@ -3,7 +3,7 @@
 > 本文件由 `python scripts/error_codes.py --write` 生成，不要手改。
 > 校验：`python scripts/error_codes.py`（有中文 `raise` 没带码就失败）。
 
-共 **419** 个码，覆盖 **500** 处消息（`raise` 与已带码的响应字段）。
+共 **421** 个码，覆盖 **503** 处消息（`raise` 与已带码的响应字段）。
 
 ## 约定
 
@@ -15,10 +15,12 @@
 
 | 码 | 说明 | 次数 |
 | --- | --- | --- |
+| `A2A_CARD_INVALID` | 请提供有效的 A2A 卡片和地址 | 1 |
 | `A2A_GATEWAY_NOT_STARTED` | 本地 A2A 网关尚未启动 | 1 |
+| `A2A_INTERFACE_UNSUPPORTED` | 请选择卡片中支持的 A2A JSON-RPC 地址与版本 | 1 |
 | `A2A_POLL_INTERVAL_INVALID` | A2A 轮询间隔不能小于 0 | 1 |
 | `A2A_TIMEOUT_INVALID` | A2A 超时必须大于 0 | 1 |
-| `A2A_URL_INVALID` | A2A 地址必须是 http:// 或 https:// | 1 |
+| `A2A_URL_INVALID` | A2A 地址必须是 http:// 或 https:// | 2 |
 
 ## ACCOUNT
 

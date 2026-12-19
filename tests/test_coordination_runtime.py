@@ -117,6 +117,42 @@ def test_recursive_discovery_probe_import_and_real_signed_call(tmp_path):
         a.coordination.control(sid, "resume", "renew", s.revision, {"preferences": {"min_candidates": 2}})
         wait_for(lambda: finished(a, sid))
         assert a.coordination.selected_routes(sid, item["key"])
+        assert not a.coordination.candidates(sid)["errors"]
+        assert len(executed) == c.trials.status("svc_report")["used"] == 1
+
+
+def test_next_page_stays_on_the_direct_path_that_answered(tmp_path, monkeypatch):
+    with ExitStack() as stack:
+        seller = node(stack, tmp_path / "seller")
+        buyer = node(stack, tmp_path / "buyer")
+        relay = node(stack, tmp_path / "relay")
+        # A direct neighbour can also advertise an outbound-only mailbox.
+        # Its declaration is real, but this relay has no mailbox registration.
+        seller.public_coordination.mailbox_route = {
+            "endpoint": relay.runtime.local_base_url + "/public/v1/coord/mailbox",
+            "relay_did": relay.identity.did}
+        executed = []
+        for i in range(11):
+            seller.runtime.mount_callable({"name": str(i), "version": "1", "skills": [{"id": "inspect"}]},
+                lambda payload: executed.append(payload), service_id=f"inspect-{i}")
+        source = {"kind": "coord", "endpoint": seller.runtime.local_base_url + "/public/v1/coord"}
+        first = buyer.coord_network.perform({"kind": "find", "source": source}, "inspect", 65536, 3)
+        assert len(first["offers"]) == 10 and first["next_cursor"]
+        assert first["source"]["record"]["coord_routes"][0]["channel_type"] == "coord_mailbox"
+        request = buyer.coord_network._request
+        paths = []
+
+        def capture(url, *args, **kwargs):
+            paths.append(url)
+            return request(url, *args, **kwargs)
+
+        monkeypatch.setattr(buyer.coord_network, "_request", capture)
+        page = {"kind": "find", "source": first["source"], "cursor": first["next_cursor"]}
+        second = buyer.coord_network.perform(page, "inspect", 65536, 3)
+        assert paths == [source["endpoint"] + "/hello", source["endpoint"] + "/find"]
+        assert buyer.coord_network.cost(page) == len(paths)
+        assert len(second["offers"]) == 1 and not second["next_cursor"]
+        assert executed == []
 
 
 def test_outbound_mailbox_discovery_does_not_require_task_relay(tmp_path):

@@ -225,7 +225,16 @@ class CoordinationNetwork:
         record = source.get("record")
         count = 0
         if record:
-            session = self.connect(record, deadline)
+            # A local pagination continuation already has a verified transport.
+            # Re-challenge the same peer there. Its new declaration may point
+            # somewhere else (e.g. an outbound mailbox behind a relay).
+            previous = source.get("session")
+            if (previous and previous.get("node_did") == record.get("node_did")
+                    and previous.get("endpoint") == source.get("endpoint")
+                    and verify_node_record(record, now=time.time())):
+                session = {**previous, "deadline": deadline}
+            else:
+                session = self.connect(record, deadline)
         else:
             endpoint = source["endpoint"].rstrip("/")
             nonce = uuid.uuid4().hex

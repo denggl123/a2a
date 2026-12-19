@@ -206,6 +206,12 @@ def main(argv=None):
                            description=t("cli.sdk.first_trade.help"))
     first.add_argument("--quantity", type=int, default=100, help=t("cli.sdk.first_trade.quantity"))
     first.add_argument("--report", help=t("cli.sdk.first_trade.report"))
+    provider = sub.add_parser("check-provider", allow_abbrev=False, help=t("cli.sdk.provider.help"),
+                              description=t("cli.sdk.provider.help"))
+    provider.add_argument("--case", required=True, help=t("cli.sdk.provider.case"))
+    provider.add_argument("--endpoint", required=True, help=t("cli.sdk.provider.endpoint"))
+    provider.add_argument("--execute", action="store_true", help=t("cli.sdk.provider.execute"))
+    provider.add_argument("--report", help=t("cli.sdk.first_trade.report"))
     autostart = sub.add_parser("autostart", help=t("cli.sdk.autostart.help"))
     autostart.add_argument("--home")
     autostart.add_argument("--port", type=int, default=8771)
@@ -227,6 +233,20 @@ def main(argv=None):
         # A first trade must not read or depend on an existing node's portable home.
         if hasattr(args, "home") and args.home is None:
             args.home = str(default_home())
+        if args.command == "check-provider":
+            if extra:
+                provider.error(t("cli.sdk.provider.help"))
+            from .provider_check import check
+            if args.report:
+                # Reserve the output first. A failed write must never cause a
+                # second call to the upstream when reusing the same report path.
+                with Path(args.report).open("x", encoding="utf-8") as file:
+                    result = check(args.case, args.endpoint, execute=args.execute)
+                    json.dump(result, file, indent=2)
+            else:
+                result = check(args.case, args.endpoint, execute=args.execute)
+            print(json.dumps(result))
+            return 0 if result["ok"] else 1
         if args.command == "first-trade":
             if extra or not 1 <= args.quantity <= 10000:
                 first.error(t("cli.sdk.first_trade.quantity"))

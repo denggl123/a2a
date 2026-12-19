@@ -275,7 +275,7 @@ const ok = (name, cond, extra = '') => {
 
   await page.fill('#connectAddr', '127.0.0.1:9799');
   await page.click('#connectform button');
-  await page.waitForTimeout(800);
+  await page.waitForFunction(()=>document.querySelector('#connectList').textContent.includes('127.0.0.1:9799'));
   const seedRows = ((await page.textContent('#connectList')) || '').trim();
   ok('填 host:port 后列表出现这条种子（带原文地址）',
      seedRows.includes('127.0.0.1:9799'), seedRows.slice(0, 60));
@@ -284,7 +284,7 @@ const ok = (name, cond, extra = '') => {
 
   await page.fill('#connectAddr', 'http://127.0.0.1:18787');
   await page.click('#connectform button');
-  await page.waitForTimeout(800);
+  await page.waitForFunction(()=>document.querySelector('#connectList').textContent.includes('127.0.0.1:18787'));
   const nodesRows = ((await page.textContent('#connectList')) || '').trim();
   ok('填 URL 后标为目录源（与种子分列，不合并成"已连接"）',
      nodesRows.includes('目录源') && nodesRows.includes('127.0.0.1:18787'),
@@ -294,7 +294,7 @@ const ok = (name, cond, extra = '') => {
      discAfter.includes('自愿公共节点 1 个'), discAfter);
 
   await page.click('[data-disconnect="127.0.0.1:9799"]');
-  await page.waitForTimeout(800);
+  await page.waitForFunction(()=>!document.querySelector('#connectList').textContent.includes('127.0.0.1:9799'));
   const afterRemove = ((await page.textContent('#connectList')) || '').trim();
   ok('断开后这条种子从列表消失（目录源不受影响）',
      !afterRemove.includes('127.0.0.1:9799') && afterRemove.includes('18787'),
@@ -305,6 +305,19 @@ const ok = (name, cond, extra = '') => {
   ok('点「卖 Agent」后该页真的显示', await visible('#sell'));
   ok('「找 Agent」同时真的隐藏', !(await visible('#find')));
   await page.evaluate(() => document.getElementById('mount').open = true);
+  const previewEndpoint='http://127.0.0.1:9/example/';
+  await page.fill('#sourceCard', JSON.stringify({name:'Word count',supportedInterfaces:[
+    {protocolBinding:'HTTP+JSON',protocolVersion:'1.0',url:'http://127.0.0.1:9/rest'},
+    {protocolBinding:'JSONRPC',protocolVersion:'1.0',url:previewEndpoint,tenant:'tenant-not-public'}
+  ]}));
+  await page.click('#a2aPreview');
+  await page.waitForFunction(() => document.querySelector('#a2aPreviewState').textContent.includes('1.0'));
+  ok('本地解析卡片选中 A2A 1.0 地址，没有上架或显示租户名',
+    await page.inputValue('#endpoint') === previewEndpoint &&
+    !(await page.textContent('#a2aPreviewState')).includes('tenant-not-public') &&
+    !(await page.textContent('#bindings')).includes('Word count'));
+  await page.fill('#sourceCard','');
+  ok('清空卡片时清除刚才推导的地址', await page.inputValue('#endpoint') === '');
   await page.fill('#agentName', '演示 OCR 成品');
   await page.fill('#agentSkill', 'ocr-demo');
   await page.fill('#endpoint', 'http://127.0.0.1:9/nowhere');

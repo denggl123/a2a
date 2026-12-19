@@ -29,8 +29,12 @@ import uvicorn
 
 from a2n_node.daemon import Daemon
 from a2n_node.protection import EnvironmentProtector
+from a2n_node.provider_check import check as check_provider
+from a2n_sdk.upstream import A2AV1Upstream
+from a2n_sdk.a2a_v1 import select_interface
 from a2n_sdk.client import NodeClient
 from a2n_sdk.mcp import MCPClient
+from a2n_sdk.ports import CallRequest
 
 
 def require(check, reason):
@@ -53,17 +57,77 @@ class WordCount(AgentExecutor):
         raise NotImplementedError("Word counts return a message immediately")
 
 
-def a2a_server(base, executor):
-    card = types.AgentCard(
+def word_card(base, protocol_version, tenant=""):
+    return types.AgentCard(
         name="Word counter", version="1", description="Count whitespace-separated words",
         supported_interfaces=[types.AgentInterface(url=base + "/rpc", protocol_binding="JSONRPC",
-                                                   protocol_version="0.3")],
+                                                   protocol_version=protocol_version, tenant=tenant)],
         capabilities=types.AgentCapabilities(),
         default_input_modes=["text/plain"], default_output_modes=["text/plain"],
         skills=[types.AgentSkill(id="count", name="Count words", description="Count words", tags=["text"])])
+
+
+def a2a_server(base, executor, protocol_version):
+    card = word_card(base, protocol_version)
     handler = DefaultRequestHandler(agent_executor=executor, task_store=InMemoryTaskStore(), agent_card=card)
     return Starlette(routes=[*create_agent_card_routes(card),
-                             *create_jsonrpc_routes(handler, "/rpc", enable_v0_3_compat=True)])
+                             *create_jsonrpc_routes(handler, "/rpc", enable_v0_3_compat=protocol_version == "0.3")])
+
+
+class TaskHandler(DefaultRequestHandler):
+    """Use the SDK's real JSON-RPC router to exercise a non-terminal task."""
+
+    def __init__(self, card):
+        super().__init__(agent_executor=WordCount(), task_store=InMemoryTaskStore(),
+                         agent_card=card)
+        self.events = []
+        self.task_id = uuid.uuid4().hex
+        self.pending = None
+
+    async def on_message_send(self, params, context):
+        self.events.append(("send", params.tenant))
+        if params.message.parts[0].text == "wait for input":
+            self.pending = uuid.uuid4().hex
+            return types.Task(id=self.pending, context_id="pending-thread",
+                              status=types.TaskStatus(state=types.TaskState.TASK_STATE_INPUT_REQUIRED))
+        require(params.message.parts[0].text == "one two three", "Task request mismatch")
+        return types.Task(id=self.task_id, context_id="thread",
+                          status=types.TaskStatus(state=types.TaskState.TASK_STATE_WORKING))
+
+    async def on_get_task(self, params, context):
+        self.events.append(("get", params.tenant))
+        require(params.id == self.task_id, "Polled a different task")
+        return types.Task(id=params.id, context_id="thread",
+                          status=types.TaskStatus(state=types.TaskState.TASK_STATE_COMPLETED),
+                          artifacts=[types.Artifact(artifact_id="words", parts=[types.Part(text="3 words")])])
+
+    async def on_cancel_task(self, params, context):
+        self.events.append(("cancel", params.tenant))
+        require(params.id == self.pending, "Cancelled a different task")
+        self.pending = None
+        return types.Task(id=params.id, context_id="pending-thread",
+                          status=types.TaskStatus(state=types.TaskState.TASK_STATE_CANCELED))
+
+
+def check_task_controls():
+    def make_app(base):
+        nonlocal handler
+        card = word_card(base, "1.0", tenant="word-count")
+        handler = TaskHandler(card)
+        return Starlette(routes=[*create_agent_card_routes(card), *create_jsonrpc_routes(handler, "/rpc")])
+    handler = None
+    with serve(make_app) as base:
+        interface = select_interface(NodeClient(base).request("GET", "/.well-known/agent-card.json"))
+        client = A2AV1Upstream(interface, poll_interval=0, timeout=5)
+        outcome = client.invoke(CallRequest(payload="one two three"))
+        require(outcome.ok and outcome.result == "3 words", f"Task retrieval failed: {outcome.error}")
+        pending = client.invoke(CallRequest(payload="wait for input"))
+        require(pending.state == "INPUT-REQUIRED", "A request for input must suspend polling")
+        require(client.cancel_task(pending.metadata["a2a_task_id"]).state == "CANCELED"
+                and handler.pending is None, "Failed to cancel pending task")
+        require(handler.events == [(name, "word-count") for name in ("send", "get", "send", "cancel")],
+                "Tenant mismatch or repeated request")
+        return {"version": "1.0", "methods": ["SendMessage", "GetTask", "CancelTask"], "tenant": True}
 
 
 def mcp_server(calls, json_response):
@@ -190,18 +254,38 @@ def check_everything(seller, buyer, package, root):
                 "server": "@modelcontextprotocol/server-everything@2.4.1"}
 
 
+def check_own_tool(root, endpoint, case, executions):
+    """Exercise the same local-only provider check shipped with the SDK."""
+    path = Path(root) / "provider.json"
+    path.write_text(json.dumps(case), encoding="utf-8")
+    before = executions()
+    require(check_provider(path, endpoint)["stage"] == "configuration_only" and executions() == before,
+            "The offline check contacted an upstream")
+    checked = check_provider(path, endpoint, execute=True)
+    require(checked["ok"] and checked["expected_matched"] and checked["executions"] == 1
+            and executions() == before + 1 and endpoint not in json.dumps(checked),
+            "Provider self-check failed at " + checked["stage"])
+    return checked["protocol"] + " " + checked.get("protocol_version", "HTTP")
+
+
 def run(everything=None):
     results = []
+    checked = []
     with tempfile.TemporaryDirectory(prefix="a2n-interop-") as root, ExitStack() as stack:
         seller, buyer = (start(stack, Path(root) / name) for name in ("seller", "buyer"))
-        executor = WordCount()
-        with serve(lambda base: a2a_server(base, executor)) as base:
-            card = NodeClient(base).request("GET", "/.well-known/agent-card.json")
-            interface = card["supportedInterfaces"][0]
-            require(interface["protocolVersion"] == "0.3" and interface["url"] == base + "/rpc",
-                    "Expected the SDK compatibility endpoint")
-            results.append(trade(seller, buyer, "a2a", "a2a-words", card, interface["url"],
-                                 "one two three", "3 words", lambda: executor.calls))
+        for protocol_version, service in (("0.3", "a2a-words"), ("1.0", "a2a-v1-words")):
+            executor = WordCount()
+            with serve(lambda base: a2a_server(base, executor, protocol_version)) as base:
+                card = NodeClient(base).request("GET", "/.well-known/agent-card.json")
+                preview = seller.request("POST", "/v1/integrations/a2a/preview", {"card": card})
+                require(preview["protocol_version"] == protocol_version and preview["endpoint"] == base + "/rpc",
+                        "Unexpected A2A interface")
+                require(preview["executed_tools"] == 0 and not executor.calls, "Preview executed the Agent")
+                result = trade(seller, buyer, "a2a", service, card, preview["endpoint"],
+                               "one two three", "3 words", lambda: executor.calls)
+                results.append({**result, "protocol_version": preview["protocol_version"]})
+                checked.append(check_own_tool(root, preview["endpoint"], {"card": card, "protocol": "a2a",
+                    "skill": "count", "payload": "one two three", "expected": "3 words"}, lambda: executor.calls))
         for use_json in (True, False):
             calls = []
             with serve(lambda _: mcp_server(calls, use_json)) as base:
@@ -213,9 +297,13 @@ def run(everything=None):
                 result = trade(seller, buyer, "mcp", service, card, endpoint,
                                {"quantity": 51, "pack_size": 10}, {"packs": 6}, lambda: len(calls))
                 results.append({**result, "protocol_version": preview["protocol_version"]})
+                if use_json:
+                    checked.append(check_own_tool(root, endpoint, {"protocol": "mcp", "skill": "pack_count",
+                        "payload": {"quantity": 51, "pack_size": 10}, "expected": {"packs": 6}}, lambda: len(calls)))
         if everything:
             results.append(check_everything(seller, buyer, everything, root))
-    return {"ok": True, "sdks": {k: version(k) for k in ("a2a-sdk", "mcp")}, "trades": results}
+    return {"ok": True, "sdks": {k: version(k) for k in ("a2a-sdk", "mcp")},
+            "a2a_task_controls": check_task_controls(), "checked_providers": checked, "trades": results}
 
 
 if __name__ == "__main__":

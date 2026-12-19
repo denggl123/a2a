@@ -11,4 +11,37 @@
   el('mcpMount').onclick=async()=>{if(!preview)return;el('mcpMount').disabled=true;try{const tool=preview.tools[Number(el('mcpTool').value)];const result=await request('/v1/bindings/http',{card:tool.card,endpoint:preview.endpoint,protocol:'mcp',account_ref:accountRef,listed:el('mcpListed').checked});el('mcpState').textContent=I18N.t('integrations.mounted',{service_id:result.service_id});await refresh();}catch(e){el('mcpState').textContent=e.message;}finally{el('mcpMount').disabled=!preview;}};
   document.querySelectorAll('.navbtn').forEach(b=>b.addEventListener('click',()=>{if(b.dataset.page==='sell')accounts().catch(e=>{el('mcpState').textContent=e.message;});}));
   const protocol=el('protocol');if(protocol)protocol.add(new Option(I18N.t('integrations.protocol_option'),'mcp'));
+  const source=el('sourceCard'), url=el('endpoint'), previewButton=el('a2aPreview');
+  if(!source || !url || !protocol || !previewButton)return;
+  const result=el('a2aPreviewState');
+  let revision=0, suggested='';
+  function invalidate(event){
+    revision++;
+    if(event?.target!==url && suggested && url.value===suggested)url.value='';
+    suggested='';
+    result.textContent='';
+    el('a2aCardPreview').hidden=protocol.value!=='a2a' || !source.value.trim();
+  }
+  source.addEventListener('input',invalidate);
+  url.addEventListener('input',invalidate);
+  protocol.addEventListener('change',invalidate);
+  invalidate();
+  previewButton.onclick=async()=>{
+    const requestRevision=revision;
+    previewButton.disabled=true;
+    try{
+      const card=JSON.parse(source.value);
+      const endpoint=card?.supportedInterfaces ? '' : url.value.trim();
+      const info=await request('/v1/integrations/a2a/preview',{card,endpoint});
+      if(requestRevision!==revision)return;
+      if(url.value!==info.endpoint)suggested=info.endpoint;
+      url.value=info.endpoint;
+      result.textContent=I18N.t('integrations.a2a_selected',{version:info.protocol_version,url:info.endpoint})
+        +(info.tenant_configured ? ' '+I18N.t('integrations.a2a_tenant') : '');
+    }catch(error){
+      if(requestRevision===revision)result.textContent=error.message;
+    }finally{
+      previewButton.disabled=false;
+    }
+  };
 })();

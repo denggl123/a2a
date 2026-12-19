@@ -12,6 +12,7 @@ from typing import Any, Callable
 import urllib.error
 import urllib.request
 
+from . import a2a_v1
 from .ports import CallRequest, CallResponse, UpstreamPort
 
 
@@ -39,10 +40,16 @@ def network_failure(exc: Exception) -> CallResponse:
                                 metadata=metadata)
 
 
+class _ExplicitEndpoint(urllib.request.HTTPRedirectHandler):
+    """Keep request headers and credentials on the chosen endpoint."""
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
 def _opener(url: str, use_system_proxy: bool):
     if use_system_proxy and not url.startswith(("http://127.0.0.1", "http://localhost")):
-        return urllib.request.build_opener()
-    return urllib.request.build_opener(urllib.request.ProxyHandler({}))
+        return urllib.request.build_opener(_ExplicitEndpoint())
+    return urllib.request.build_opener(_ExplicitEndpoint(), urllib.request.ProxyHandler({}))
 
 
 def _http_json(url: str, body: dict, headers: dict[str, str], timeout: float,
@@ -87,6 +94,9 @@ def _http_json(url: str, body: dict, headers: dict[str, str], timeout: float,
             text = resp.read().decode("utf-8", errors="replace")
             return resp.status, json.loads(text or "null")
     except urllib.error.HTTPError as exc:
+        if 300 <= exc.code < 400:
+            exc.close()
+            raise ConnectionError("UPSTREAM_REDIRECT_REQUIRES_EXPLICIT_ENDPOINT") from None
         text = exc.read().decode("utf-8", errors="replace")
         try:
             detail = json.loads(text or "null")
@@ -434,6 +444,9 @@ class A2AUpstream:
                 return CallResponse.failure(out, state="DELIVERY_UNKNOWN",
                                             metadata=metadata)
             return CallResponse.failure(out, metadata=metadata)
+        return self._decode_rpc(rpc, out)
+
+    def _decode_rpc(self, rpc: dict, out: Any) -> dict | CallResponse:
         if not isinstance(out, dict):
             return CallResponse.failure("A2A 上游没有返回 JSON 对象")
         if out.get("error"):
@@ -442,6 +455,26 @@ class A2AUpstream:
         if not isinstance(task, dict):
             return CallResponse.failure("A2A 返回了无效的任务", state="PROTOCOL_ERROR")
         return task
+
+
+class A2AV1Upstream(A2AUpstream):
+    """Translate only the wire boundary. Reuse polling, timeout and task controls."""
+
+    def __init__(self, interface: a2a_v1.Interface, **kwargs: Any) -> None:
+        super().__init__(interface.endpoint, **kwargs)
+        self.endpoint = interface.endpoint
+        self.tenant = interface.tenant
+
+    def _request(self, rpc, headers, deadline):
+        try:
+            wire, headers = a2a_v1.prepare_rpc(rpc, headers, self.tenant)
+        except (KeyError, TypeError, ValueError):
+            return CallResponse.failure("A2A 1.0 仅支持用户的文本或结构化数据消息",
+                                        state="PROTOCOL_ERROR", metadata={"stage": "input"})
+        return super()._request(wire, headers, deadline)
+
+    def _decode_rpc(self, rpc, out):
+        return a2a_v1.decode_rpc(rpc, out)
 
 
 @dataclass(slots=True)

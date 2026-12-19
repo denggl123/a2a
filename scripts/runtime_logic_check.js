@@ -796,6 +796,24 @@ ok('查不到的支付状态返回 null，界面回退原协议值而不是编�
    ctx.I18N.text('pay.state.WEIRD_STATE') === null);
 
 (async () => {
+  // Finish an older poll after a write. Both overlapping writes must wait
+  // for a single subsequent read instead of accepting the stale snapshot.
+  await vm.runInContext('refreshing',ctx);
+  const reads=[];
+  let releaseRead;
+  const originalRender=vm.runInContext('render',ctx);
+  ctx.collectRefresh=v=>reads.push(v);
+  vm.runInContext('render=()=>collectRefresh(snapshot.version)',ctx);
+  let requests=0;
+  coord.setRequest(async()=>++requests===1
+    ? new Promise(resolve=>{releaseRead=resolve;}) : {version:'new'});
+  const poll=ctx.refresh();
+  const writer=ctx.refresh(), another=ctx.refresh();
+  ok('写入后有旧刷新在途时合并后续读取',requests===1 && writer===another && writer!==poll);
+  releaseRead({version:'old'});
+  await Promise.all([poll,writer,another]);
+  eq('写入完成前的旧快照不会遮住刚保存的记录',reads,['old','new']);
+  ctx.render=originalRender;
   // 真跑表单：未交付不可评质量；无争议不可评处理体验。
   coord.setRequest(async () => ({metadata:{technical_delivery:false}}));
   vm.runInContext('snapshot.disputes = [];', ctx);

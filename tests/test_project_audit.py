@@ -3,6 +3,8 @@ import json
 from pathlib import Path
 from types import SimpleNamespace
 
+from a2n_sdk.version import __version__
+
 
 def test_desktop_audit_queries_only_local_summary_and_does_not_export_identity(tmp_path, monkeypatch):
     monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[1] / "scripts"))
@@ -17,7 +19,7 @@ def test_desktop_audit_queries_only_local_summary_and_does_not_export_identity(t
             return {"node_did": "private-identity", "public_service": {"services": {
                 "discovery": True, "samples": True}},
                 "product_runtime": {"mode": "BUNDLED", "source_sha256": "source",
-                                    "executable_sha256": "binary", "version": "0.2.0b9"},
+                                    "executable_sha256": "binary", "version": __version__},
                 "selection": True, "task_quality": True, "calibration": True, "maintenance": True,
                 "reviewers": {"python_image": "private-image"}}
         return {"summary": {"total_jobs": 102, "unfinished_jobs": 2, "extra": "private-detail"},
@@ -28,13 +30,13 @@ def test_desktop_audit_queries_only_local_summary_and_does_not_export_identity(t
         return SimpleNamespace(stdout="")
 
     (tmp_path / "artifacts").mkdir()
-    (tmp_path / "VERSION").write_text("0.2.0b9")
+    (tmp_path / "VERSION").write_text(__version__)
     (tmp_path / "artifacts/A2N-desktop.manifest.json").write_text('{"sha256":"binary"}')
     monkeypatch.setattr(audit, "ROOT", tmp_path)
     monkeypatch.setattr(audit, "release_files", lambda: [])
     monkeypatch.setattr(audit, "source_digest", lambda _: "source")
     monkeypatch.setattr(audit, "check", lambda *_: {"sha256": "test"})
-    monkeypatch.setattr(audit, "check_metadata", lambda: "0.2.0b9")
+    monkeypatch.setattr(audit, "check_metadata", lambda: __version__)
     monkeypatch.setattr(audit, "check_desktop", lambda *_, **kw: {"signed": kw["require_signed"]})
     monkeypatch.setattr(audit, "run", run)
     monkeypatch.setattr(local_business_acceptance, "api", read_only)

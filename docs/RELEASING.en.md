@@ -1,9 +1,9 @@
-<!-- source: 4d801e701671 -->
+<!-- source: e0952c2a6c72 -->
 # Release rules and automatic acceptance
 
 ## Version, licence and documentation
 
-`VERSION` in the repository root is the single product version, and the five Python packages, the SDK runtime, the source package and the Windows installer must all agree with it. The current value is `0.2.0b9`, a Beta pre-release. Changing the version means updating the five package metadata files, `a2n_sdk/version.py` and the changelog at the same time; `release_check.py` rejects anything missed.
+`VERSION` in the repository root is the single product version, and the five Python packages, the SDK runtime, the source package and the Windows installer must all agree with it. The current value is `0.2.0b10`, a Beta pre-release. Changing the version means updating the five package metadata files, `a2n_sdk/version.py` and the changelog at the same time; `release_check.py` rejects anything missed.
 
 The project code uses [Apache-2.0](../LICENSE), and [NOTICE](../NOTICE) states that the licences of dependencies, user content and external agents are not changed by this project. Current documentation is navigated from [the documentation entry point](README.en.md); past designs are kept but are not a promise of current compatibility or completion. Security issues and the limits on real funds are in [SECURITY](../SECURITY.en.md).
 
@@ -14,7 +14,7 @@ The project code uses [Apache-2.0](../LICENSE), and [NOTICE](../NOTICE) states t
 1. The full test suite on Windows and on Linux/Python, including a real private EVM and a two-node points/MCP trade.
 2. Front-end logic checks, and acceptance of the console in a real browser against a temporary isolated node.
 3. Metadata, licence, current documentation link and source package integrity checks.
-4. A complete Windows candidate running doctor and the first trade, verifying the embedded version, the source digest and the digest of the executable.
+4. A Windows candidate running doctor, a first trade and a provider check. Verify the version, source and binary digests, and check the independent text service for zero calls at preview and one at execution.
 5. On Linux, delivery checks with the official A2A and MCP SDKs, MCP Everything server and a stdio client. These tools are separate from the desktop runtime.
 
 Check the commit and individual results in the [development workflow history](https://github.com/denggl123/a2a/actions/workflows/acceptance.yml?query=branch%3Adev). Python, front-end logic and the browser report separately. Any failed command stops the job. Windows summaries from before the 18 December 2026 fix could hide a failed Python step. Consult the raw logs for those runs. Tests use random identities, a temporary home and a test chain.
