@@ -2,11 +2,11 @@
 # requires-python = ">=3.11"
 # dependencies = [
 #   "mcp==2.3.0",
-#   "a2n-kernel @ git+https://github.com/denggl123/a2a.git@e9822417a4c3091e1066e768ed3508004004a2bb#subdirectory=packages/a2n-kernel",
-#   "a2n-p2p @ git+https://github.com/denggl123/a2a.git@e9822417a4c3091e1066e768ed3508004004a2bb#subdirectory=packages/a2n-p2p",
-#   "a2n-acceptance @ git+https://github.com/denggl123/a2a.git@e9822417a4c3091e1066e768ed3508004004a2bb#subdirectory=packages/a2n-acceptance",
-#   "a2n-sdk @ git+https://github.com/denggl123/a2a.git@e9822417a4c3091e1066e768ed3508004004a2bb#subdirectory=packages/a2n-sdk",
-#   "a2n-node @ git+https://github.com/denggl123/a2a.git@e9822417a4c3091e1066e768ed3508004004a2bb#subdirectory=packages/a2n-node",
+#   "a2n-kernel @ git+https://github.com/denggl123/a2a.git@cfc85723dfc1e0a71522371a4baa18ca656b8e9f#subdirectory=packages/a2n-kernel",
+#   "a2n-p2p @ git+https://github.com/denggl123/a2a.git@cfc85723dfc1e0a71522371a4baa18ca656b8e9f#subdirectory=packages/a2n-p2p",
+#   "a2n-acceptance @ git+https://github.com/denggl123/a2a.git@cfc85723dfc1e0a71522371a4baa18ca656b8e9f#subdirectory=packages/a2n-acceptance",
+#   "a2n-sdk @ git+https://github.com/denggl123/a2a.git@cfc85723dfc1e0a71522371a4baa18ca656b8e9f#subdirectory=packages/a2n-sdk",
+#   "a2n-node @ git+https://github.com/denggl123/a2a.git@cfc85723dfc1e0a71522371a4baa18ca656b8e9f#subdirectory=packages/a2n-node",
 # ]
 # ///
 """Opt-in MCP interface to the A2N trial and a local node's public catalogue.
