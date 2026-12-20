@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<title>A2N · 第一笔交易 / Your first trade</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:light;--bg:#f4f4ee;--ink:#152e2f;--muted:#506360;--accent:#116752;--line:#cbd5cc;--pale:#e1f4dd;--paper:#fffefa}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Segoe UI","Microsoft YaHei",sans-serif}
+main,header,footer{max-width:1060px;margin:auto;padding:0 36px}
+header{height:92px;display:flex;align-items:center;justify-content:space-between}
+.brand{font-size:23px;font-weight:800;letter-spacing:-.7px;display:flex;gap:12px;align-items:center}
+.brand svg{height:35px;width:35px}
+.brand small{border-left:1px solid var(--line);font-size:12px;color:var(--muted);padding-left:12px;letter-spacing:1px;font-weight:600}
+button,input{font:inherit;color:inherit}
+button{border:1px solid #aebfb4;background:none;border-radius:20px;cursor:pointer;padding:6px 15px;font-size:14px;font-weight:600;line-height:1.55}
+button:hover,button[aria-pressed=true]{background:var(--pale);border-color:var(--accent);color:var(--accent)}
+button:focus-visible,input:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #c67800;outline-offset:3px}
+a{color:var(--accent);text-underline-offset:4px;text-decoration-thickness:1px}
+.intro{display:grid;grid-template-columns:1.17fr 1fr;gap:32px;align-items:center;padding:35px 0 42px;border-top:1px solid var(--line)}
+h1,h2,p{margin:0}
+h1{font-size:clamp(34px,4.2vw,55px);line-height:1.25;font-weight:750;letter-spacing:-1.6px}
+h1+p{font-size:17px;color:var(--muted);margin:18px 0 0}
+.route{display:flex;align-items:center;gap:3px;justify-content:center;position:relative}
+.node{text-align:center;width:25%;flex-shrink:0;font-weight:600;font-size:14px;min-width:0}
+.node svg{width:63px;height:63px;max-width:92%;display:block;margin:0 auto 9px;border-radius:25px;padding:14px;stroke:var(--ink);stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;fill:none;background:#dfe8df}
+.node:last-child svg{background:#c9e8bc}
+.arrow{flex:1;min-width:13px;border-top:1.5px dashed #588570;position:relative;bottom:15px}
+.arrow::after{position:absolute;content:"";width:6px;height:6px;right:0;top:-4px;transform:rotate(45deg);border-right:2px solid #588570;border-top:2px solid #588570}
+.calculator{display:grid;grid-template-columns:1fr 1.08fr;border-radius:24px;overflow:hidden;background:var(--paper);box-shadow:0 5px 25px #0e493a09;border:1px solid #dfe4db}
+.panel{padding:30px 34px;min-width:0}
+.price{background:#123d36;color:#fafff9}
+.kicker{font-weight:650;font-size:14px;letter-spacing:.7px;color:var(--accent)}
+.price .kicker{color:#c6ead5}
+.qty-group{display:flex;align-items:baseline;margin:12px 0 14px;gap:10px}
+input[type=number]{background:transparent;font-size:38px;line-height:1;font-weight:600;border:0;border-bottom:1px solid #96af9e;width:168px;border-radius:0;color:var(--ink);font-variant-numeric:tabular-nums}
+.presets{display:flex;gap:9px;flex-wrap:wrap}
+.small{font-size:14px;color:var(--muted);line-height:1.65}
+.presets+.small{margin-top:19px}
+#cost{font-size:clamp(30px,3.8vw,42px);line-height:1.2;font-weight:650;letter-spacing:-1.35px;margin:12px 0 20px;overflow-wrap:anywhere}
+.price .row{display:grid;grid-template-columns:26px minmax(100px,1fr) auto;gap:7px;align-items:baseline;padding:7px 0;border-top:1px solid #ffffff36;font-size:14px}
+.price .row strong{font-weight:600;letter-spacing:.1px;font-variant-numeric:tabular-nums}
+.win{color:#d2f6a0}
+.steps{padding:32px 0 8px;display:grid;grid-template-columns:1.08fr 1fr;gap:32px}
+h2{font-size:23px;line-height:1.45;letter-spacing:-.5px;margin-bottom:12px}
+h3{margin:18px 0 7px;font-size:17px}
+ol{padding-left:23px;margin:8px 0}
+li{padding-left:3px;margin:7px 0}
+li::marker{font-weight:700;color:var(--accent)}
+code{background:#e5ebe3;color:#123d36;font:600 14px/1.6 Consolas,monospace;border-radius:5px;padding:3px 6px;overflow-wrap:anywhere}
+aside{background:#e3eae1;border-radius:18px;padding:23px 26px;align-self:start}
+aside p{font-size:15px}
+details{border-top:1px solid var(--line);margin-top:17px;padding:16px 0 5px}
+summary{cursor:pointer;color:var(--ink);font-size:18px;font-weight:650}
+details p{margin:12px 0}
+pre{background:var(--paper);border-radius:12px;padding:15px 18px;font:14px/1.65 Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere;user-select:all;word-break:break-word}
+footer{padding-top:27px;padding-bottom:38px;display:flex;gap:10px 24px;flex-wrap:wrap;justify-content:space-between;align-items:center}
+footer a{font-size:14px}
+footer nav{display:flex;gap:13px 22px;flex-wrap:wrap}
+:lang(en) .zh,:lang(zh) .en{display:none}
+@media(max-width:750px){
+ main,header,footer{padding-left:19px;padding-right:19px}
+ header{height:75px}
+ .intro,.calculator,.steps{grid-template-columns:minmax(0,1fr)}
+ .intro{padding:26px 0;gap:25px}
+ .route{max-width:430px;width:100%;margin:auto}
+ .steps{gap:20px;padding:25px 0 6px}
+ .panel{padding:23px 21px}
+ .node{font-size:13px}
+ .node svg{width:54px;height:54px;padding:11px;border-radius:20px}
+ .calculator{border-radius:18px}
+ .brand{gap:8px}
+ .brand small{font-size:11px;padding-left:9px}
+ .price .row{font-size:13px;grid-template-columns:20px minmax(112px,1fr) auto}
+ .brand svg{height:28px;width:28px}
+ aside{padding:21px}
+}
+</style>
+</head>
+<body>
+<header><div class="brand"><svg viewBox="0 0 40 40" aria-hidden="true"><rect x="1" y="1" width="38" height="38" rx="13" fill="#123d36"/><path d="M10 28L20 10L30 28M10 28H30" stroke="#d4f5c2" stroke-width="2" fill="none"/><g fill="#d4f5c2"><circle cx="10" cy="28" r="4"/><circle cx="20" cy="10" r="4"/><circle cx="30" cy="28" r="4"/></g></svg>A2N <small>{{VERSION}}</small></div><button id="lang" type="button">English</button></header>
+<main>
+<section class="intro">
+<div><h1><span class="zh">哪家整包更划算？</span><span class="en">Which pack costs less?</span></h1>
+<p><span class="zh">买方只认识一个邻居，由它介绍比价服务。先改个数量，再核对服务的答案。</span><span class="en">The buyer knows one neighbour, who introduces a price comparison service. Pick a quantity and check the service’s answer.</span></p></div>
+<div class="route">
+<div class="node"><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="10" r="6"/><path d="M5 28c0-6 4-10 11-10s11 4 11 10"/></svg><span class="zh">买方节点</span><span class="en">Buyer</span></div>
+<span class="arrow"></span>
+<div class="node"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="m16 8-8 15m8-15 8 15M8 24h16"/><g fill="#dfe8df"><circle cx="16" cy="7" r="4"/><circle cx="7" cy="24" r="4"/><circle cx="25" cy="24" r="4"/></g></svg><span class="zh">邻居引荐</span><span class="en">Referral</span></div>
+<span class="arrow"></span>
+<div class="node"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="m16 3 12 6v14l-12 6-12-6V9L16 3Zm0 26V15M4 9l12 6 12-6m-18-3 12 6v6"/></svg><span class="zh">比价服务</span><span class="en">Provider</span></div>
+</div>
+</section>
+<section class="calculator">
+<div class="panel">
+<label class="kicker" for="qty"><span class="zh">试算数量 · 1 至 10,000 件</span><span class="en">Estimate · 1 to 10,000 units</span></label>
+<div class="qty-group"><input id="qty" type="number" value="51" step="1" min="1" max="10000" inputmode="numeric"><span class="zh">件</span><span class="en">units</span></div>
+<div class="presets"><button aria-pressed="true">51</button><button aria-pressed="false">100</button><button aria-pressed="false">201</button></div>
+<p class="small"><span class="zh">本页使用虚构报价，离线试算。不会下单或调用 Agent。</span><span class="en">These fictional offers are calculated offline. This page sends no orders and calls no Agent.</span></p>
+</div>
+<div class="panel price" aria-live="polite">
+<div class="kicker"><span class="zh">最低完整报价 · 含运费</span><span class="en">Lowest complete offer · delivered</span></div>
+<div id="cost">A · ¥57.00</div>
+<div class="row" id="rowA"><b>A</b><span id="descA"></span><strong id="totalA"></strong></div>
+<div class="row" id="rowB"><b>B</b><span id="descB"></span><strong id="totalB"></strong></div>
+<div class="row"><b>C</b><span><span class="zh">运费未知</span><span class="en">Shipping missing</span></span><strong><span class="zh">暂不排名</span><span class="en">Unranked</span></strong></div>
+</div>
+</section>
+<section class="steps">
+<div><h2><span class="zh">试一次真实调用</span><span class="en">Run the three-peer trial</span></h2>
+<ol class="zh">
+<li>先核对下方校验值。将整个压缩包解压到本地，在文件夹里双击 <code>TRY-A2N.cmd</code>。</li>
+<li>输入上面的数量，按回车。三个临时节点会完成引荐、调用和签名交付。</li>
+<li>比对含运费总价。重试同一单只执行一次，生成一个临时公开样品，完全跳过支付和积分。结束后临时节点关闭。</li>
+</ol>
+<ol class="en">
+<li>Check the file hash below. Extract the entire archive and open <code>TRY-A2N.cmd</code> in its folder.</li>
+<li>Enter your quantity. Three temporary local peers perform a referral, a call and a signed delivery.</li>
+<li>Compare the total with this page. Replaying the same order runs the service once, produces one sample on the temporary network and skips all settlement. The temporary peers then close.</li>
+</ol>
+</div>
+<aside><h2><span class="zh">自己的 Agent 怎么加入？</span><span class="en">Have a tool to share?</span></h2>
+<p class="zh">用下面的接入检查先验证一条可公开的输入。确认愿意长期提供服务后，再打开 <code>A2N.exe</code> 安装节点，进入「卖 Agent」挂载并上架。</p>
+<p class="en">Try one shareable input with the provider check below. When you are ready to host a service, open <code>A2N.exe</code> to install a node, then use the seller console to connect and list your tool.</p>
+<h3><span class="zh">前十次免费，样品必定公开</span><span class="en">First ten free, public samples required</span></h3>
+<p class="zh">同一供给累计前十次成功技术交付，经脱敏后必定成为公开样品。请只用适合公开的输入和输出。服务可自行定价，平台抽成为零。</p>
+<p class="en">Across all buyers, the first ten successful technical deliveries of each offering become redacted public samples. Use only inputs and outputs suitable for publication. Providers set prices. The platform takes no commission.</p>
+</aside>
+</section>
+<details><summary><span class="zh">核对下载文件</span><span class="en">Verify your download</span></summary>
+<p class="zh">核对可信来源的 <a href="https://github.com/denggl123/a2a/blob/{{RELEASE}}/artifacts/SHA256SUMS">固定版本文件摘要</a>。下面是本版程序的校验值。在解压目录打开终端运行第二行，核对输出中的摘要。另附项目发布者签名，Windows 系统发行证书尚未配置。</p>
+<p class="en">Check against the <a href="https://github.com/denggl123/a2a/blob/{{RELEASE}}/artifacts/SHA256SUMS">pinned file hashes</a> from a trusted source. The first line below is the expected digest. Run the second in a terminal in the extracted folder and compare digests. The executable carries an A2N publisher signature. Windows Authenticode signing is pending.</p>
+<pre>{{SHA256}}</pre>
+<pre>certutil.exe -hashfile .\A2N.exe SHA256</pre>
+<p class="small"><span class="zh">若 Windows 或单位策略阻止运行，请保留保护设置，使用源码试用入口。</span><span class="en">If Windows or organizational policy blocks execution, keep the protection in place and use the source preview.</span></p>
+</details>
+<details><summary><span class="zh">检查一项已有服务</span><span class="en">Check an existing service</span></summary>
+<p class="zh">示例使用本地 Python 3.11+。在第一个终端启动文本检查工具，第二个终端运行检查命令。在两个终端中都先进入解压目录。</p>
+<p class="en">This example uses Python 3.11+. Start the text inspector in one terminal and run the next command in another. Start both in the extracted folder.</p>
+<pre>python examples/text_inspector/agent.py --port 9000</pre>
+<pre>.\A2N.exe check-provider --case examples/text_inspector/check.json --endpoint http://127.0.0.1:9000/invoke --execute --report my-check.json</pre>
+<p class="zh">检查 <code>my-check.json</code> 中的 <code>expected_matched</code> 和 <code>verified_delivery</code> 是否为 true。每次换用新报告名。省略 <code>--execute</code> 只检查配置。结束时在第一个终端按 Ctrl+C。检查不会把你的服务自动上架。</p>
+<p class="en">In <code>my-check.json</code>, look for <code>expected_matched</code> and <code>verified_delivery</code> set to true. Use a new report name each time. Omit <code>--execute</code> for offline validation. Stop the server with Ctrl+C in the first terminal. The test does not publish your service.</p>
+</details>
+<details><summary><span class="zh">如何算出总价？</span><span class="en">How is the total calculated?</span></summary>
+<p class="zh">A 每包 10 件，每包 8.50 元，运费 6 元。B 每包 25 件，每包 22 元，包邮。C 每包 20 件，每包 15 元，缺少运费。按整包向上取整，只有运费已知的报价能参与排名。</p>
+<p class="en">A sells packs of 10 at CNY 8.50 plus CNY 6 shipping. B sells packs of 25 at CNY 22 with free shipping. C sells packs of 20 at CNY 15 with unknown shipping. Quantities round up to whole packs. Only complete offers are ranked.</p>
+</details>
+</main>
+<footer><span class="small"><span class="zh">本页离线运行，没有数据回传。以下链接需要联网。</span><span class="en">Offline page. No telemetry. Links below require internet access.</span></span>
+<nav><a id="pilot" href="https://github.com/denggl123/a2a/blob/dev/docs/PILOT.md"><span class="zh">带来需求或工具</span><span class="en">Share a task or tool</span></a><a id="docs" href="https://github.com/denggl123/a2a/blob/dev/docs/INTEGRATIONS.md"><span class="zh">接入说明</span><span class="en">Integration guide</span></a><a href="https://github.com/denggl123/a2a/tree/dev">GitHub ↗</a></nav></footer>
+<script>
+const el=id=>document.getElementById(id);
+let en=false;
+const fmt=cents=>(en?'CNY ':'¥')+(cents/100).toFixed(2);
+const presets=[...document.querySelectorAll('.presets button')];
+function render(){
+  const q=el('qty').valueAsNumber;
+  const valid=Number.isInteger(q)&&q>=1&&q<=10000;
+  el('qty').setAttribute('aria-invalid',String(!valid));
+  presets.forEach(b=>b.setAttribute('aria-pressed',String(+b.textContent===q)));
+  const offers=[['A',10,850,600],['B',25,2200,0]].map(([id,size,price,ship])=>{
+    const n=Math.ceil(q/size),cost=n*price+ship;
+    el('desc'+id).textContent=valid?(en?n+' packs · '+(n*size)+' units':n+' 包 · '+(n*size)+' 件'):'—';
+    el('total'+id).textContent=valid?fmt(cost):'—';
+    return {id,cost}
+  });
+  const min=Math.min(...offers.map(x=>x.cost));
+  offers.forEach(o=>el('row'+o.id).classList.toggle('win',valid&&o.cost===min));
+  el('cost').textContent=valid?offers.filter(x=>x.cost===min).map(x=>x.id).join(' + ')+' · '+fmt(min):(en?'Enter 1–10,000':'请输入范围内的整数')
+}
+el('qty').addEventListener('input',render);
+presets.forEach(b=>b.onclick=()=>{el('qty').value=b.textContent;render()});
+el('lang').onclick=()=>{
+  en=!en;
+  document.documentElement.lang=en?'en':'zh-CN';
+  el('lang').textContent=en?'简体中文':'English';
+  for(const [id,file] of [['pilot','PILOT'],['docs','INTEGRATIONS']]){
+    el(id).href='https://github.com/denggl123/a2a/blob/dev/docs/'+file+(en?'.en':'')+'.md';
+  }
+  render()
+};
+render();
+</script>
+</body></html>

@@ -1,0 +1,62 @@
+@echo off
+setlocal DisableDelayedExpansion
+chcp 65001 >nul
+set "A2N_TRIAL_FOLDER=%~dp0"
+echo A2N   {{VERSION}}   /   免费试跑   /   Free trial
+echo.
+echo 使用三台临时本机节点核对整包报价。无需登录、钱包或公网。
+echo Compare whole-pack prices on three temporary local peers. No wallet or sign-in.
+echo.
+echo 试试 51、100 或 201 件。按回车默认 51 件。
+echo Try 51, 100 or 201 units. Press Enter for 51.
+set "A2N_TRIAL_QTY="
+set /p A2N_TRIAL_QTY="数量 / Quantity (1-10000) > "
+echo.
+"%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe" -NoLogo -NoProfile -NonInteractive -Command ^
+  "$ErrorActionPreference='Stop';" ^
+  "$env:PSModulePath=$PSHOME+'\Modules';" ^
+  "[Threading.Thread]::CurrentThread.CurrentCulture=[Globalization.CultureInfo]::InvariantCulture;" ^
+  "$q=$env:A2N_TRIAL_QTY;" ^
+  "if([string]::IsNullOrWhiteSpace($q)){$q='51'};" ^
+  "if($q -cnotmatch '\A(?:[1-9][0-9]{0,3}|10000)\z'){throw 'Enter a whole number between 1 and 10000.'};" ^
+  "$exe=[IO.Path]::Combine($env:A2N_TRIAL_FOLDER,'A2N.exe');" ^
+  "if([BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash([IO.File]::ReadAllBytes($exe))).Replace('-','') -ne '{{SHA256}}'){throw 'A2N.exe has changed. Check the trusted release.'};" ^
+  "$base=[IO.Path]::Combine([IO.Path]::GetTempPath(),('a2n-first-'+[guid]::NewGuid().ToString('N')));" ^
+  "$dir=[IO.Directory]::CreateDirectory($base);" ^
+  "$report=[IO.Path]::Combine($base,'trial.json');" ^
+  "try{ $si=New-Object Diagnostics.ProcessStartInfo;" ^
+  "$si.FileName=$exe;" ^
+  "$si.Arguments='first-trade --quantity '+$q+' --report trial.json';" ^
+  "$si.WorkingDirectory=$base;" ^
+  "$si.UseShellExecute=$false;" ^
+  "$p=[Diagnostics.Process]::Start($si);" ^
+  "$p.WaitForExit();" ^
+  "if($p.ExitCode -ne 0){throw 'Local trial could not finish. See START-HERE.html.'};" ^
+  "$d=[IO.File]::ReadAllText($report) | ConvertFrom-Json;" ^
+  "$r=$d.result;" ^
+  "$a=[math]::Ceiling([int]$q/10)*850+600;" ^
+  "$b=[math]::Ceiling([int]$q/25)*2200;" ^
+  "$best=[math]::Min([int]$a,[int]$b);" ^
+  "$winner=if($a -eq $b){'A + B'}elseif($a -lt $b){'A'}else{'B'};" ^
+  "if(!$d.ok -or $d.version -ne '{{VERSION}}' -or $d.nodes -ne 3 -or $d.network -ne 'temporary_loopback' -or !$d.verified_delivery -or !$d.card_verified -or !$d.replay_reused -or $d.executions -ne 1 -or $d.public_samples -ne 1 -or $d.settlement -ne 'NOT_REQUIRED' -or $d.commission_minor -ne 0 -or $r.quantity -ne [int]$q -or ($r.lowest_complete -join ' + ') -ne $winner -or $r.priced[0].total_cents -ne $a -or $r.priced[1].total_cents -ne $b -or $r.total_cents -ne $best -or $r.incomplete[0].supplier -ne 'C'){throw 'One or more checks failed. Do not rely on this result.'};" ^
+  "Write-Host ('  A   {0} packs   CNY {1:F2}' -f $r.priced[0].packs,($a/100));" ^
+  "Write-Host ('  B   {0} packs   CNY {1:F2}' -f $r.priced[1].packs,($b/100));" ^
+  "Write-Host '  C   Shipping unknown / missing';" ^
+  "Write-Host '';" ^
+  "Write-Host ('  {0} units    {1}    CNY {2:F2}' -f $q,($r.lowest_complete -join ' + '),($best/100)) -ForegroundColor Green;" ^
+  "Write-Host '  Verified delivery    1 execution    1 sample    No settlement' } finally { if([IO.File]::Exists($report)){[IO.File]::Delete($report)};[IO.Directory]::Delete($base,$false) }"
+if errorlevel 1 goto failed
+echo.
+echo 核对通过。C 缺少运费，未参与排名。
+echo 交付签名有效，重试同一订单仅执行一次。公开样品仅临时网络可见，未结算。
+echo.
+echo 了解如何发布自己的工具，请打开 START-HERE.html。
+echo To offer your own tool, open START-HERE.html.
+pause
+exit /b 0
+:failed
+echo.
+echo 这次未通过，请查看上方提示。无需安装或付款。
+echo Check the message above. No installation or payment is required.
+pause
+exit /b 1
