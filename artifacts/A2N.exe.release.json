@@ -1,14 +1,14 @@
 {
   "v": "a2n-release/1",
   "author_did": "did:a2n:ag_5682c1712b1faeef3c274679",
-  "release_sequence": "1797782910656463300",
+  "release_sequence": "1797801027877399000",
   "platform": "Windows",
   "artifact": "A2N.exe",
-  "size": 42006992,
-  "sha256": "964f19501cec958361bb918d6c7e617cd532ca90bc7b5acf6cc86129bcfb4485",
+  "size": 42007949,
+  "sha256": "ffb95d83da5fae565911a473ed5845cc6414d3ae2599c58aaf3c9e86332b67b9",
   "database_schema": 2,
   "proof": {
     "pub": "WAHZ17an9KOBFlp3VF-Wx2GZZDVtoA4IRBdL9Utvmzs",
-    "sig": "bpBVsCPs6zb8dchZ_2DUq_rZZjuiUIbEssPrb5yNUBz9EYOS3-D0mlJMj27T4yAH0GKm65FJCuBR56YwqhFwCQ"
+    "sig": "LRnAK9Mp8D5-V7pPyXUJPyrU0P92icMJYts_L80N2uptHci6vJ63Drzhviz9pTLHDKygv_99M275buHoi6T3CA"
   }
 }
