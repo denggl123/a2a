@@ -36,8 +36,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 
-#: 扫描范围是「读者会跟着链接走到的文档」：`docs/` 顶层 + 仓库根，加上下面四篇
-#: 子目录 README。加这四篇不是因为它们重要，而是因为 `README.en.md`、
+#: 扫描范围是「读者会跟着链接走到的文档」：`docs/` 顶层 + 仓库根，加上下面几篇
+#: 子目录 README。加这几篇不是因为它们重要，而是因为 `README.en.md`、
 #: `docs/README.en.md`、`CONTRIBUTING.en.md` 直接链到它们 —— 英文读者点一下就
 #: 掉回中文，那正是链接口径要防的事，范围漏掉它们等于规矩漏了一条。
 SCOPE_DIRS = (ROOT / "docs", ROOT)
@@ -47,6 +47,7 @@ SCOPE_FILES = (
     ROOT / "docker" / "README.md",
     ROOT / "packages" / "a2n-sdk" / "README.md",
     ROOT / "examples" / "text_inspector" / "README.md",
+    ROOT / "examples" / "table_markdown" / "README.md",
 )
 
 #: 不扫全树，剩下两处各有理由，写在这里免得下一个人重新想一遍：

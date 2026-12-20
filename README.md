@@ -18,9 +18,11 @@
 
 已有工具的开发者可以[用官方 A2A 示例核验](docs/INTEGRATIONS.md#用官方-a2a-示例核验)，或[带自己的服务试一笔](docs/INTEGRATIONS.md#上架前检查自己的服务)。输入和预期输出由你提供，默认只核对配置。明确选择执行后才调用工具。
 
+**需要把电子表格贴进 GitHub？** 运行同一笔记本的第 1 和第 4 段。试试 [CSV 和 TSV 转 Markdown](examples/table_markdown/README.md)，核对前导零、单价和竖线是否保留。也可以看 [Windows 离线试用说明](https://github.com/denggl123/a2a/tree/dev/distribution/windows)。
+
 ## 版本与支付
 
-当前是 **0.2.0b11，适合受控小规模试点的 Beta**。[项目状态、架构与下一阶段](docs/PROJECT-STATUS.md) 是当前评估入口；[脚本说明](scripts/README.md) 区分安装、只读巡检与实际业务验收。历史完成率不代表当前状态。
+当前是 **0.2.0b12，适合受控小规模试点的 Beta**。[项目状态、架构与下一阶段](docs/PROJECT-STATUS.md) 是当前评估入口；[脚本说明](scripts/README.md) 区分安装、只读巡检与实际业务验收。历史完成率不代表当前状态。
 
 支付已接入[统一支付协调层](docs/PAYMENT-COORDINATION.md)：双方签名协商、明确付款、收费 Agent 调用、原付款核对和独立退款。支持原生币直接转账、x402 v2 EIP-3009 及[独立积分模块](docs/POINTS.md)。积分支持供应方真实服务发行、主动加分、欠账与还账、自愿比例及多方兑换。安装后默认未配置钱包、额度和积分接受表。前 10 次免费技术交付仍一定公开为脱敏样品，业务层跳过所有结算。
 
@@ -109,7 +111,7 @@ Docker 桥接验证不包含真实公网 NAT、跨运营商或长期容量。已
 
 ## 项目文档
 
-当前版本 `0.2.0b11` 为 Beta 预发布。项目使用 [Apache-2.0](LICENSE)，依赖及用户内容许可见 [NOTICE](NOTICE)。当前文档统一从[文档入口](docs/README.md)访问；开发与自动验收见[贡献指南](CONTRIBUTING.md)。源码与安装包版本检查不等于已经升级所有运行中的节点。
+当前版本 `0.2.0b12` 为 Beta 预发布。项目使用 [Apache-2.0](LICENSE)，依赖及用户内容许可见 [NOTICE](NOTICE)。当前文档统一从[文档入口](docs/README.md)访问；开发与自动验收见[贡献指南](CONTRIBUTING.md)。源码与安装包版本检查不等于已经升级所有运行中的节点。
 
 - [节点统一迁移](docs/NODE-UNIFICATION.md)
 - [旧体系退役与测试迁移](docs/RETIRED-PLATFORM.md)

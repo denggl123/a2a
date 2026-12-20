@@ -1,9 +1,11 @@
-<!-- source: 6248a5915e52 -->
+<!-- source: d25aa49b7267 -->
 # Release rules and automatic acceptance
+
+The [Windows trial kit checks](https://github.com/denggl123/a2a/tree/dev/distribution/windows) verify the archive digest separately. After extraction, check three quantities, two independent tools, invalid input, file replacement and replay. [Development branch CI](https://github.com/denggl123/a2a/actions/workflows/acceptance.yml?query=branch%3Adev) runs template and packaging unit checks. Signing and final assembly run in the maintainer environment.
 
 ## Version, licence and documentation
 
-`VERSION` in the repository root is the single product version, and the five Python packages, the SDK runtime, the source package and the Windows installer must all agree with it. The current value is `0.2.0b11`, a Beta pre-release. Changing the version means updating the five package metadata files, `a2n_sdk/version.py` and the changelog at the same time; `release_check.py` rejects anything missed.
+`VERSION` in the repository root is the single product version, and the five Python packages, the SDK runtime, the source package and the Windows installer must all agree with it. The current value is `0.2.0b12`, a Beta pre-release. Changing the version means updating the five package metadata files, `a2n_sdk/version.py` and the changelog at the same time; `release_check.py` rejects anything missed.
 
 The project code uses [Apache-2.0](../LICENSE), and [NOTICE](../NOTICE) states that the licences of dependencies, user content and external agents are not changed by this project. Current documentation is navigated from [the documentation entry point](README.en.md); past designs are kept but are not a promise of current compatibility or completion. Security issues and the limits on real funds are in [SECURITY](../SECURITY.en.md).
 

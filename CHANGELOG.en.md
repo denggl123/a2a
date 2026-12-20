@@ -1,5 +1,11 @@
-<!-- source: 915b6ae50a74 -->
+<!-- source: 509ad99f5b6b -->
 # Changelog
+
+## 0.2.0b12 — 2026-12-20
+
+- Add CSV and TSV table conversion, a notebook trial and four reproducible comparison cases. Check technical delivery, formatting, replay and free samples separately.
+- Back up a consistent read snapshot, rewrap records in bounded batches and publish only verified files. Discovery and trades remain available during backup. Shutdown waits for maintenance.
+- Space out background checks of uncertain deliveries while allowing immediate manual queries. Avoid rewriting the evaluation cursor on idle cycles.
 
 ## 0.2.0b11 — 2026-12-19
 

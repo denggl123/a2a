@@ -851,6 +851,8 @@ class Daemon:
             self.settlement_mailbox.stop()
         if getattr(self, "asset_mailbox", None):
             self.asset_mailbox.stop()
+        if getattr(self, "management", None):
+            self.management.stop_maintenance()
         if getattr(self, "maintenance", None):
             self.maintenance.stop()
         if getattr(self, "workflows", None):

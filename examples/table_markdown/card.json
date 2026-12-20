@@ -1,0 +1,34 @@
+{
+  "name": "CSV / TSV → Markdown",
+  "version": "1.0",
+  "description": "Paste public CSV or TSV with a header. Keeps 001 and 8.50, escapes pipes and marks line breaks. Rejects ragged rows. No file or URL access. 16 KiB, 2–16 columns, 1–200 data rows.",
+  "skills": [
+    {
+      "id": "table-markdown",
+      "name": "Convert a table",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "format": {
+            "type": "string",
+            "enum": [
+              "csv",
+              "tsv"
+            ],
+            "title": "Format"
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 16384,
+            "title": "Public table with a header"
+          }
+        },
+        "required": [
+          "format",
+          "text"
+        ]
+      }
+    }
+  ]
+}

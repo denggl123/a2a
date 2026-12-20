@@ -12,6 +12,7 @@ import secrets
 import shutil
 import struct
 import tempfile
+import threading
 import time
 import zipfile
 
@@ -31,6 +32,38 @@ MAX_DATABASE = 16 * 1024**3
 MAX_ARCHIVE = MAX_DATABASE + 1024**2
 MAX_NETWORK = 16384
 CHUNK = 262144
+
+
+def _windows_priority():
+    """Only alter the calling worker. Never change task or process settings."""
+    if os.name != "nt":
+        return None
+    import ctypes
+    from ctypes import wintypes
+
+    library = ctypes.WinDLL("kernel32")
+    current = library.GetCurrentThread
+    current.argtypes, current.restype = [], wintypes.HANDLE
+    priority = library.SetThreadPriority
+    priority.argtypes, priority.restype = [wintypes.HANDLE, ctypes.c_int], wintypes.BOOL
+    handle = current()
+    return lambda mode: priority(handle, mode)
+
+
+@contextmanager
+def _maintenance_io():
+    # Windows THREAD_MODE_BACKGROUND_BEGIN lowers I/O priority too. BEGIN
+    # fails for an already background thread, whose state we must preserve.
+    try:
+        priority = _windows_priority()
+        entered = priority is not None and priority(0x10000)
+    except (OSError, AttributeError):
+        entered = False
+    try:
+        yield
+    finally:
+        if entered:
+            priority(0x20000)  # THREAD_MODE_BACKGROUND_END
 
 
 def _require_space(directory, needed):
@@ -160,8 +193,23 @@ def opened_backup(path, password, *, work_dir=None):
 class BackupService:
     def __init__(self, home, store, identity):
         self.home, self.store, self.identity = Path(home), store, identity
+        self._gate = threading.Lock()
+
+    @contextmanager
+    def _exclusive(self):
+        if not self._gate.acquire(blocking=False):
+            raise ValueError("BACKUP_BUSY: 当前节点已有备份或校验正在进行")
+        try:
+            with _maintenance_io():
+                yield
+        finally:
+            self._gate.release()
 
     def create(self, password):
+        with self._exclusive():
+            return self._create(password)
+
+    def _create(self, password):
         # Derive first: invalid passwords must not create even temporary snapshots.
         _keys(password, os.urandom(16))
         backup_id = "bk_" + secrets.token_hex(16)
@@ -183,38 +231,52 @@ class BackupService:
         metadata = {"v": 1, "node_did": self.identity.did, "created_at": time.time(),
             "scope": ["database", "identity", "node_configuration"],
             "database_salt": base64.b64encode(database_salt).decode(), "portable": True}
-        try:
-            with tempfile.TemporaryDirectory(prefix="a2n-backup-create-", dir=directory) as tmp:
-                db = Path(tmp) / "runtime.db"
-                self.store.export_snapshot(db, export_protector)
-                _check_database_size(db.stat().st_size)
-                _require_space(directory, 2 * db.stat().st_size)
-                container = Path(tmp) / "payload.zip"
-                with zipfile.ZipFile(container, "w", compression=zipfile.ZIP_STORED) as archive:
-                    archive.write(db, "runtime.db")
-                    archive.writestr("metadata.json", canonical_json(metadata))
-                    if network.is_file():
-                        with network.open("rb") as stream:
-                            content = stream.read(MAX_NETWORK + 1)
-                        if len(content) > MAX_NETWORK:
-                            raise ValueError("BACKUP_NETWORK_INVALID: 网络配置体积异常")
-                        archive.writestr("network.json", content)
-                _encrypt(container, output, password)
-            # Validate password, whole-file authentication, DID and every stored payload.
-            result = self.validate(output, password)
+        with tempfile.TemporaryDirectory(prefix="a2n-backup-create-", dir=directory) as tmp:
+            db = Path(tmp) / "runtime.db"
+            self.store.export_snapshot(db, export_protector)
+            _check_database_size(db.stat().st_size)
+            _require_space(directory, 2 * db.stat().st_size)
+            container = Path(tmp) / "payload.zip"
+            with zipfile.ZipFile(container, "w", compression=zipfile.ZIP_STORED) as archive:
+                archive.write(db, "runtime.db")
+                archive.writestr("metadata.json", canonical_json(metadata))
+                if network.is_file():
+                    with network.open("rb") as stream:
+                        content = stream.read(MAX_NETWORK + 1)
+                    if len(content) > MAX_NETWORK:
+                        raise ValueError("BACKUP_NETWORK_INVALID: 网络配置体积异常")
+                    archive.writestr("network.json", content)
+            candidate = Path(tmp) / "verified.a2nbak"
+            _encrypt(container, candidate, password)
+            # Make room for authentication and extraction before re-opening.
+            db.unlink()
+            container.unlink()
+            result = self._validate(candidate, password)
+            if not result["same_identity"]:
+                raise ValueError("BACKUP_VERIFY_FAILED: 备份身份与当前节点不一致")
             fingerprint = hashlib.sha256()
-            with output.open("rb") as stream:
+            with candidate.open("rb") as stream:
                 while chunk := stream.read(CHUNK):
                     fingerprint.update(chunk)
-            row = {"backup_id": backup_id, "path": str(output), "bytes": output.stat().st_size, "created_at": metadata['created_at'],
-                   "sha256": fingerprint.hexdigest(), **result}
+            row = {"backup_id": backup_id, "path": str(output), "bytes": candidate.stat().st_size,
+                   "created_at": metadata["created_at"], "sha256": fingerprint.hexdigest(), **result}
+            # Never expose a partial file, or delete an earlier backup on a
+            # collision. If the registry fails, retain the verified archive.
+            try:
+                if os.name == "nt":
+                    candidate.rename(output)
+                else:
+                    os.link(candidate, output)
+            except FileExistsError:
+                raise ValueError("BACKUP_ALREADY_EXISTS: 备份文件已存在") from None
             self.store.put("backups", backup_id, row)
             return row
-        except BaseException:
-            output.unlink(missing_ok=True)
-            raise
 
     def validate(self, path, password):
+        with self._exclusive():
+            return self._validate(path, password)
+
+    def _validate(self, path, password):
         with opened_backup(path, password, work_dir=self.home) as (store, metadata, _):
             return {"valid": True, "portable": True, "node_did": metadata["node_did"],
                 "same_identity": metadata["node_did"] == self.identity.did,
@@ -229,7 +291,7 @@ def restore_offline(path, password, home, protector, *, replace_identity=False, 
     home = Path(home).expanduser().resolve()
     lock = acquire_home_lock(home)
     try:
-        with opened_backup(path, password, work_dir=home) as (exported, metadata, network):
+        with _maintenance_io(), opened_backup(path, password, work_dir=home) as (exported, metadata, network):
             destination = home / "runtime.db"
             old_size = destination.stat().st_size if destination.is_file() else 0
             new_size = Path(exported.path).stat().st_size

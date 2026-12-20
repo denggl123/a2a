@@ -76,33 +76,44 @@ def test_windows():
         import importlib.util
         from http.server import ThreadingHTTPServer
         import threading
-        module = importlib.util.spec_from_file_location("inspector", folder / "examples/text_inspector/agent.py")
-        agent = importlib.util.module_from_spec(module)
-        module.loader.exec_module(agent)
-        with ThreadingHTTPServer(("127.0.0.1", 0), agent.Handler) as server:
-            thread = threading.Thread(target=server.serve_forever, daemon=True)
-            thread.start()
-            try:
-                for execute in (False, True):
-                    report = folder / ("executed.json" if execute else "offline.json")
-                    subprocess.run([str(folder / "A2N.exe"), "check-provider",
-                        "--case", "examples/text_inspector/check.json",
-                        "--endpoint", f"http://127.0.0.1:{server.server_port}/invoke",
-                        "--report", str(report), *(["--execute"] if execute else [])],
-                        cwd=folder, check=True, timeout=120)
-                    result = json.loads(report.read_bytes())
-                    require(result["ok"] and result["executions"] == int(execute)
-                            and agent.Handler.counts["requests"] == int(execute), "Unexpected upstream executions")
-                require(result["expected_matched"] and result["verified_delivery"]
-                        and result["replay_reused"] and result["public_samples"] == 1
-                        and result["settlement"] == "NOT_REQUIRED", "Invalid provider check")
-            finally:
-                server.shutdown()
-                thread.join(10)
+        for name in ("text_inspector", "table_markdown"):
+            example = folder / "examples" / name
+            module = importlib.util.spec_from_file_location(name, example / "agent.py")
+            agent = importlib.util.module_from_spec(module)
+            module.loader.exec_module(agent)
+
+            class Observed(agent.Handler):
+                requests_seen = 0
+
+                def do_POST(self):
+                    type(self).requests_seen += 1
+                    super().do_POST()
+
+            with ThreadingHTTPServer(("127.0.0.1", 0), Observed) as server:
+                thread = threading.Thread(target=server.serve_forever, daemon=True)
+                thread.start()
+                try:
+                    for execute in (False, True):
+                        report = folder / f"{name}-{int(execute)}.json"
+                        subprocess.run([str(folder / "A2N.exe"), "check-provider",
+                            "--case", str(example / "check.json"),
+                            "--endpoint", f"http://127.0.0.1:{server.server_port}/invoke",
+                            "--report", str(report), *(["--execute"] if execute else [])],
+                            cwd=folder, check=True, timeout=120)
+                        result = json.loads(report.read_bytes())
+                        require(result["ok"] and result["executions"] == int(execute)
+                                and Observed.requests_seen == int(execute), "Unexpected upstream executions")
+                    require(result["expected_matched"] and result["verified_delivery"]
+                            and result["replay_reused"] and result["public_samples"] == 1
+                            and result["settlement"] == "NOT_REQUIRED" and result["commission_minor"] == 0,
+                            "Invalid provider check")
+                finally:
+                    server.shutdown()
+                    thread.join(10)
         (folder / "A2N.exe").write_bytes(b"fixture")
         trial("51", False, b"A2N.exe has changed")
         print(json.dumps({"ok": True, "file_count": len(body), "sha256": sha(output.read_bytes()),
-                          "quantities": [51, 100, 201], "provider_executions": 1,
+                          "quantities": [51, 100, 201], "provider_executions": {"text_inspector": 1, "table_markdown": 1},
                           "tampered_executable_blocked": True}))
 
 

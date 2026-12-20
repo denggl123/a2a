@@ -5,10 +5,12 @@ protector. SQLite only sees opaque blobs and task identifiers.
 """
 from __future__ import annotations
 
-from contextlib import contextmanager
+from contextlib import closing, contextmanager
 import json
+import os
 from pathlib import Path
 import sqlite3
+import tempfile
 import threading
 import time
 from typing import Protocol
@@ -35,6 +37,10 @@ class LocalStore:
         self._db.row_factory = sqlite3.Row
         self._db.execute("PRAGMA journal_mode=WAL")
         self._db.execute("PRAGMA synchronous=FULL")
+        if self.path != ":memory:":
+            # Keep hot encrypted pages resident while a backup streams the
+            # full archive. SQLite grows this per-connection cache on demand.
+            self._db.execute("PRAGMA cache_size=-32768")
         self._db.executescript("""
             CREATE TABLE IF NOT EXISTS settings (
                 namespace TEXT NOT NULL, key TEXT NOT NULL, value BLOB NOT NULL,
@@ -66,6 +72,7 @@ class LocalStore:
                     self._db.execute("UPDATE calls SET evidence=1 WHERE scope=? AND task_id=?",
                                      (row["scope"], row["task_id"]))
             self._db.commit()
+        self._db.execute("CREATE INDEX IF NOT EXISTS calls_recent ON calls(updated DESC)")
         self._db.execute("CREATE INDEX IF NOT EXISTS calls_evidence_recent "
                          "ON calls(evidence, updated DESC)")
         self._db.commit()
@@ -90,39 +97,93 @@ class LocalStore:
     def _decode(self, value):
         return json.loads((self.protector.open(value) if self.protector else value).decode("utf-8"))
 
+    def _copy_snapshot(self, copied):
+        """Pin one read transaction. WAL writers keep their own connection and lock."""
+        with self._lock:
+            if self._tx_depth:
+                raise RuntimeError("SNAPSHOT_IN_WRITE_TXN: 不能在业务写事务中导出快照")
+            filename = self._db.execute("PRAGMA database_list").fetchone()[2]
+            if not filename:
+                self._db.backup(copied)
+                return
+            # Open and pin the snapshot before giving up the store lock. This
+            # also prevents restarts of SQLite backup() under constant writes.
+            source = sqlite3.connect(Path(filename).as_uri() + "?mode=ro", uri=True, timeout=10)
+            try:
+                source.execute("BEGIN")
+                source.execute("SELECT count(*) FROM sqlite_master").fetchone()
+            except BaseException:
+                source.close()
+                raise
+        with closing(source):
+            source.backup(copied, pages=256)
+
+    def _rewrap_snapshot(self, db, protector):
+        """Keep both the temporary journal and the working set bounded."""
+        def seal(blob):
+            if blob is None:
+                return None
+            raw = json.dumps(self._decode(blob), ensure_ascii=False, allow_nan=False).encode("utf-8")
+            return protector.seal(raw)
+
+        for columns, update in (
+            ("value FROM settings", "UPDATE settings SET value=? WHERE rowid=?"),
+            ("request,outcome FROM calls", "UPDATE calls SET request=?,outcome=? WHERE rowid=?"),
+        ):
+            last = None
+            while True:
+                # Close the reader before modifying its table. Limits apply to
+                # batches, never to the total number of rows or a single blob.
+                sql = "SELECT rowid," + columns
+                if last is not None:
+                    sql += " WHERE rowid>?"
+                batch, size = [], 0
+                with closing(db.execute(sql + " ORDER BY rowid LIMIT 1024",
+                                        () if last is None else (last,))) as cursor:
+                    for row in cursor:
+                        values = tuple(seal(blob) for blob in row[1:])
+                        last = row[0]
+                        batch.append((*values, last))
+                        size += sum(len(value) for value in values if value is not None)
+                        if size >= 4 * 1024**2:
+                            break
+                if not batch:
+                    break
+                with db:
+                    if db.executemany(update, batch).rowcount != len(batch):
+                        raise RuntimeError("SNAPSHOT_REWRAP_INCOMPLETE: 部分记录未写入加密快照")
+
     def export_snapshot(self, path, protector):
-        """Consistent online SQLite backup with all payloads rewrapped in memory."""
+        """Publish a complete single-file snapshot without replacing a prior one."""
         destination = Path(path)
-        if protector is None or destination.exists():
+        if protector is None or destination.exists() or destination.is_symlink():
             raise ValueError("SNAPSHOT_TARGET_MUST_BE_NEW: 快照须使用新的目标文件与加密器")
         destination.parent.mkdir(parents=True, exist_ok=True)
-        copied = sqlite3.connect(destination)
-        try:
-            with self._lock:
-                if self._tx_depth:
-                    raise RuntimeError("SNAPSHOT_IN_WRITE_TXN: 不能在业务写事务中导出快照")
-                self._db.backup(copied)
-            with copied:
-                for namespace, key, sealed in copied.execute("SELECT namespace,key,value FROM settings"):
-                    raw = json.dumps(self._decode(sealed), ensure_ascii=False, allow_nan=False).encode()
-                    copied.execute("UPDATE settings SET value=? WHERE namespace=? AND key=?",
-                                   (protector.seal(raw), namespace, key))
-                for row in copied.execute("SELECT scope,task_id,request,outcome FROM calls"):
-                    encrypted = []
-                    for sealed in row[2:]:
-                        raw = json.dumps(self._decode(sealed), ensure_ascii=False, allow_nan=False).encode() if sealed else None
-                        encrypted.append(protector.seal(raw) if raw is not None else None)
-                    copied.execute("UPDATE calls SET request=?,outcome=? WHERE scope=? AND task_id=?",
-                                   (*encrypted, row[0], row[1]))
-            if copied.execute("PRAGMA quick_check").fetchone()[0] != "ok":
-                raise RuntimeError("SNAPSHOT_VERIFY_FAILED: 快照数据库校验失败")
-            copied.execute("PRAGMA journal_mode=DELETE")
-        except BaseException:
-            copied.close()
-            destination.unlink(missing_ok=True)
-            raise
-        finally:
-            copied.close()
+        with tempfile.TemporaryDirectory(prefix="a2n-snapshot-", dir=destination.parent) as tmp:
+            stage = Path(tmp) / "snapshot.db"
+            # Never write an unprotected in-memory store to disk. Persistent
+            # stores already contain only encrypted payloads.
+            in_memory = self.protector is None
+            with closing(sqlite3.connect(":memory:" if in_memory else stage)) as copied:
+                self._copy_snapshot(copied)
+                copied.execute("PRAGMA secure_delete=ON")
+                self._rewrap_snapshot(copied, protector)
+                if copied.execute("PRAGMA quick_check(1)").fetchone()[0] != "ok":
+                    raise RuntimeError("SNAPSHOT_VERIFY_FAILED: 快照数据库校验失败")
+                if in_memory:
+                    copied.execute("VACUUM")
+                    with closing(sqlite3.connect(stage)) as staged:
+                        copied.backup(staged)
+                elif copied.execute("PRAGMA journal_mode=DELETE").fetchone()[0] != "delete":
+                    raise RuntimeError("SNAPSHOT_CHECKPOINT_FAILED: 无法合并快照日志")
+            # Publish atomically and fail if another exporter won the race.
+            try:
+                if os.name == "nt":
+                    stage.rename(destination)
+                else:
+                    os.link(stage, destination)
+            except FileExistsError:
+                raise ValueError("SNAPSHOT_TARGET_MUST_BE_NEW: 快照目标文件已存在") from None
 
     def _execute(self, sql: str, params=()) -> None:
         """执行一条写语句。已在 `tx()` 里就把提交权交给外层（不提前提交）。"""

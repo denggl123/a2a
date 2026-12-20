@@ -3,7 +3,7 @@
 > 本文件由 `python scripts/error_codes.py --write` 生成，不要手改。
 > 校验：`python scripts/error_codes.py`（有中文 `raise` 没带码就失败）。
 
-共 **421** 个码，覆盖 **503** 处消息（`raise` 与已带码的响应字段）。
+共 **427** 个码，覆盖 **511** 处消息（`raise` 与已带码的响应字段）。
 
 ## 约定
 
@@ -80,6 +80,8 @@
 
 | 码 | 说明 | 次数 |
 | --- | --- | --- |
+| `BACKUP_ALREADY_EXISTS` | 备份文件已存在 | 1 |
+| `BACKUP_BUSY` | 当前节点已有备份或校验正在进行 | 1 |
 | `BACKUP_CONTENT_INVALID` | 备份内容体积或编码异常 | 1 |
 | `BACKUP_CONTENT_NOT_NODE` | 备份内容不符合节点格式 | 1 |
 | `BACKUP_CORRUPT` | 备份文件损坏 | 2 |
@@ -94,7 +96,7 @@
 | `BACKUP_NETWORK_INVALID` | 网络配置体积异常 | 3 |
 | `BACKUP_SPACE_LOW` | 备份或恢复工作目录的可用空间不足 | 1 |
 | `BACKUP_TOO_LARGE` | 备份体积超过当前导出上限 | 2 |
-| `BACKUP_VERIFY_FAILED` | 备份身份或数据库校验失败 | 1 |
+| `BACKUP_VERIFY_FAILED` | 备份身份与当前节点不一致 | 2 |
 
 ## BLOCKED
 
@@ -411,6 +413,8 @@
 | `LOCAL_CONSOLE_REQUIRED` | 请从本机控制台打开 | 1 |
 | `LOCAL_FULL_NODE_MISSING` | 完整节点未安装 | 1 |
 | `LOCAL_GATEWAY_ACCESS_CLOSED` | 本机网关没有开放此访问 | 2 |
+| `LOCAL_MAINTENANCE_BUSY` | 节点维护中，请稍后重试 | 1 |
+| `LOCAL_MAINTENANCE_STOPPED` | 节点正在停止，无法接受新的维护任务 | 1 |
 | `LOCAL_NONPERSISTENT_NO_CALLS` | 非持久模式没有本地调用记录 | 1 |
 | `LOCAL_NONPERSISTENT_NO_DISPUTE` | 非持久模式没有本地不认记录 | 1 |
 | `LOCAL_NONPERSISTENT_NO_FEEDBACK` | 非持久模式没有本地反馈记录 | 1 |
@@ -744,8 +748,10 @@
 
 | 码 | 说明 | 次数 |
 | --- | --- | --- |
+| `SNAPSHOT_CHECKPOINT_FAILED` | 无法合并快照日志 | 1 |
 | `SNAPSHOT_IN_WRITE_TXN` | 不能在业务写事务中导出快照 | 1 |
-| `SNAPSHOT_TARGET_MUST_BE_NEW` | 快照须使用新的目标文件与加密器 | 1 |
+| `SNAPSHOT_REWRAP_INCOMPLETE` | 部分记录未写入加密快照 | 1 |
+| `SNAPSHOT_TARGET_MUST_BE_NEW` | 快照目标文件已存在 | 2 |
 | `SNAPSHOT_VERIFY_FAILED` | 快照数据库校验失败 | 1 |
 
 ## SOURCE

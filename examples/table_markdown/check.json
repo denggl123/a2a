@@ -1,0 +1,13 @@
+{
+  "protocol": "json",
+  "skill": "table-markdown",
+  "payload": {
+    "format": "tsv",
+    "text": "SKU\tProduct\tUnits\n001\tPen\t10\n002\tFolder\t25\n"
+  },
+  "expected": {
+    "markdown": "| SKU | Product | Units |\n| --- | --- | --- |\n| 001 | Pen | 10 |\n| 002 | Folder | 25 |",
+    "rows": 2,
+    "columns": 3
+  }
+}

@@ -1,7 +1,7 @@
-<!-- source: 88947de95744 -->
+<!-- source: 73474c792dec -->
 # Current project status and the development mainline
 
-Updated on 2026-12-19 for the 0.2.0b11 [public source preview](PILOT.en.md). Historical designs and acceptance reports retain their original dates. Each test and deployment has its own record.
+Updated on 2026-12-20 for the 0.2.0b12 [public source preview](PILOT.en.md). Historical designs and acceptance reports retain their original dates. Each test and deployment has its own record.
 
 ## 1. Product position and value
 
@@ -78,6 +78,8 @@ In `0.2.0b8`, background order checks reuse unchanged reputation snapshots. New 
 `0.2.0b6` stores the complete signed card declared by the directory snapshot, so refreshing a mailbox lease no longer loses the card a digest points to; an expired cursor re-reads a limited number of times within the original quota. The cache is capped at 512 entries, 8 MiB and 300 seconds, and coordination operations still never execute an agent or take part in settlement.
 
 `0.2.0b7` merges parallel changes to the launcher and the backup tool. Process protection is assembled by the product entry point: Windows caps a single process and its whole process tree, Linux keeps the original public-service configuration, and a child process created by an upgrade is not killed when the protection handle closes; the old scheduled-task entry point resolves the installed SDK dynamically. A snapshot is fully content-verified and placed atomically — see [backup and restore rules](runbook-anvil-snapshot-restore.en.md).
+
+The pilot covers pack quotes and [table conversion](../examples/table_markdown/README.en.md). A sample records successful technical delivery. Output matching is verified separately. Background queries for uncertain deliveries slow down to once every five minutes. Manual queries remain immediate. Database backups use a separate read snapshot and bounded batches, then publish the verified file. Slow disks and competing large transfers can still affect latency.
 
 ## 6. This round's cleanup and the support entry points
 

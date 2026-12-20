@@ -1,4 +1,4 @@
-<!-- source: 8287cd8c5d45 -->
+<!-- source: dcccda872892 -->
 # First trade and pilot feedback
 
 Check a public example before bringing your own task or tool. A2N takes no commission. Providers set prices and buyers decide whether to accept them. The trial requires no wallet or publicly reachable ports.
@@ -6,11 +6,13 @@ Check a public example before bringing your own task or tool. A2N takes no commi
 ## Start without an existing node
 
 1. [Open in Colab](https://colab.research.google.com/github/denggl123/a2a/blob/dev/examples/first_trade.ipynb) or download the [notebook](../examples/first_trade.ipynb) and run it in Jupyter with Python 3.11+, pip 22.3+ and Git. Review the code first. Colab may require sign-in. Setup needs access to GitHub and PyPI.
-2. Use a CPU runtime and run the three code cells in order. Setup fetches a pinned commit into a temporary environment. The second cell runs a trade. The third checks whole-pack costs with an independent formula. Each trade closes all three temporary peers. Ending the kernel releases the temporary installation.
-3. Change 51 to 100 and rerun the last two cells. Supplier C has no shipping estimate and stays out of the ranking. Expect A at CNY 57.00 for 51 units, B at CNY 88.00 for 100 and A at CNY 184.50 for 201.
+2. Use a CPU runtime and run the first three code cells in order. Setup fetches a pinned commit into a temporary environment. The second cell runs a trade. The third checks whole-pack costs with an independent formula. Each trade closes all three temporary peers. Ending the kernel releases the temporary installation.
+3. Change 51 to 100 and rerun steps 2 and 3. Supplier C has no shipping estimate and stays out of the ranking. Expect A at CNY 57.00 for 51 units, B at CNY 88.00 for 100 and A at CNY 184.50 for 201.
 4. Check for verified delivery, one execution despite a retry, a single temporary public sample and settlement status `NOT_REQUIRED`. Each new run starts a new network. Public connectivity, independent customers and service reputation require separate evidence.
 
 Desktop users can open **No neighbours yet? Try a free trade** under Find agents. The CLI equivalent is `a2n-sdk first-trade --quantity 51`. For an existing MCP client, use the [read-only integration guide](INTEGRATIONS.en.md).
+
+For a second task, run steps 1 and 4. Turn copied TSV and exported CSV into the same Markdown table. Check `001`, `8.50` and a product name with a pipe. [Try the table service and comparison](../examples/table_markdown/README.en.md) to see a delivery that missed the requested format. See the [Windows offline guide](https://github.com/denggl123/a2a/tree/dev/distribution/windows) if you have the trial archive.
 
 ## Bring a task you can check
 

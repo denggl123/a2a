@@ -33,6 +33,10 @@ def check_metadata():
                      'docs/PILOT.md', 'docs/PILOT.en.md', 'examples/first_trade.ipynb',
                      'examples/interop/a2n_mcp.py', 'examples/interop/check_stdio.py',
                      'examples/text_inspector/check.json', 'examples/text_inspector/agent.py',
+                     'examples/table_markdown/agent.py', 'examples/table_markdown/check.json',
+                     'examples/table_markdown/card.json', 'examples/table_markdown/trial.py',
+                     'examples/table_markdown/compare.py', 'examples/table_markdown/Dockerfile',
+                     'examples/table_markdown/README.md', 'examples/table_markdown/README.en.md',
                      'docs/AUTOMATIC-SETTLEMENT.md', 'docs/PROJECT-STATUS.md', 'scripts/README.md',
                      'LICENSE', 'NOTICE', 'CONTRIBUTING.md', 'SECURITY.md', 'CHANGELOG.md'):
         if not (ROOT / filename).is_file() or (ROOT / filename).resolve() not in included:
@@ -45,6 +49,7 @@ def check_metadata():
                      'docs/INTEGRATIONS.md', 'docs/INTEGRATIONS.en.md', 'docs/PILOT.md', 'docs/PILOT.en.md',
                      'docs/AUTOMATIC-SETTLEMENT.md', 'docs/AUTOMATIC-SETTLEMENT.en.md',
                      'docs/PROJECT-STATUS.md', 'docs/PROJECT-STATUS.en.md',
+                     'examples/table_markdown/README.md', 'examples/table_markdown/README.en.md',
                      'scripts/README.md', 'docker/README.md'):
         path = ROOT / filename
         for target in re.findall(r'\]\(([^)]+)\)', path.read_text(encoding='utf-8')):

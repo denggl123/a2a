@@ -145,6 +145,14 @@ footer nav{display:flex;gap:13px 22px;flex-wrap:wrap}
 <p class="zh">检查 <code>my-check.json</code> 中的 <code>expected_matched</code> 和 <code>verified_delivery</code> 是否为 true。每次换用新报告名。省略 <code>--execute</code> 只检查配置。结束时在第一个终端按 Ctrl+C。检查不会把你的服务自动上架。</p>
 <p class="en">In <code>my-check.json</code>, look for <code>expected_matched</code> and <code>verified_delivery</code> set to true. Use a new report name each time. Omit <code>--execute</code> for offline validation. Stop the server with Ctrl+C in the first terminal. The test does not publish your service.</p>
 </details>
+<details><summary><span class="zh">试用表格转换服务</span><span class="en">Check a table conversion</span></summary>
+<p class="zh">将从电子表格复制的两行商品转成 Markdown。请检查 <code>001</code> 的前导零和三列内容。解压后在两个终端分别运行以下命令，第一步需要 Python 3.11 或以上。</p>
+<p class="en">Turn two spreadsheet rows into Markdown. Check the leading zeroes in <code>001</code> and all three columns. Run these commands in separate terminals in the extracted folder. The first requires Python 3.11+.</p>
+<pre>python examples/table_markdown/agent.py --port 9021</pre>
+<pre>.\A2N.exe check-provider --case examples/table_markdown/check.json --endpoint http://127.0.0.1:9021/invoke --execute --report table-check.json</pre>
+<p class="zh">打开 <code>table-check.json</code>，核对交付与格式均通过。订单重试后执行次数和临时样品数均为 1。省略 <code>--execute</code> 时只检查配置。结束后按 Ctrl+C 关闭服务。也可在笔记本里运行第 1 和第 4 段，直接查看交付结果。</p>
+<p class="en">Check <code>table-check.json</code> for a verified delivery and matching output. Expect one execution and one temporary sample after replay. Omit <code>--execute</code> to check configuration only. Press Ctrl+C to stop the server. Notebook steps 1 and 4 also show the delivered table.</p>
+</details>
 <details><summary><span class="zh">如何算出总价？</span><span class="en">How is the total calculated?</span></summary>
 <p class="zh">A 每包 10 件，每包 8.50 元，运费 6 元。B 每包 25 件，每包 22 元，包邮。C 每包 20 件，每包 15 元，缺少运费。按整包向上取整，只有运费已知的报价能参与排名。</p>
 <p class="en">A sells packs of 10 at CNY 8.50 plus CNY 6 shipping. B sells packs of 25 at CNY 22 with free shipping. C sells packs of 20 at CNY 15 with unknown shipping. Quantities round up to whole packs. Only complete offers are ranked.</p>

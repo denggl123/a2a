@@ -159,8 +159,12 @@ class SelectionFactAdapter:
             generation = events[-1]["sequence"] if events else state["sequence"]
             for key, subject in pending.items():
                 self.store.put("projection_jobs", key, {"subject": subject, "generation": generation})
-            self.store.put("selection_projection", "cursor", {"sequence": generation, "scheduled_at": now})
-            self.store.prune_changes(generation)
+            # With no events or expiry work, leave the durable cursor alone.
+            # Existing jobs below must still drain after an interrupted projection.
+            if events or pending:
+                self.store.put("selection_projection", "cursor", {"sequence": generation, "scheduled_at": now})
+            if events:
+                self.store.prune_changes(generation)
         done = 0
         for key, job in list(self.store.items("projection_jobs").items())[:limit]:
             with self.store.tx():

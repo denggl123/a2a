@@ -23,7 +23,7 @@ def release_files():
              'docs/WORKFLOW-MEDIA-MAINTENANCE.md','docs/LOCAL-PAYMENT-TESTING.md',
              'docker/Dockerfile','docker/acceptance.yaml','docker/network.yaml','docker/workflows.yaml',
              'docker/Dockerfile.utilities','docker/Dockerfile.payment-test','docker/testchain.yaml',
-             'examples/utilities/agent.py','examples/payments/anvil_facilitator.py',
+             'examples/utilities/agent.py','examples/payments/anvil_facilitator.py','examples/table_markdown/Dockerfile',
              'tests/fixtures/PaymentTestToken.json','tests/fixtures/PaymentTestToken.sol')]
     for package in PACKAGES:
         directory = ROOT / 'packages' / package

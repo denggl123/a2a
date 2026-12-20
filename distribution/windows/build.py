@@ -22,7 +22,8 @@ FILES = ("A2N.exe", "A2N.exe.release.json", "A2N-desktop.manifest.json",
          "a2n-sdk-server.tar.gz", "a2n-sdk-server.tar.manifest.json", "THIRD-PARTY-LICENSES.zip")
 EXTRAS = ("VERSION", "LICENSE", "NOTICE", "CHANGELOG.md", "CHANGELOG.en.md",
           "SECURITY.md", "SECURITY.en.md", "examples/text_inspector/agent.py",
-          "examples/text_inspector/check.json")
+          "examples/text_inspector/check.json", "examples/table_markdown/agent.py",
+          "examples/table_markdown/card.json", "examples/table_markdown/check.json")
 
 
 def git(*args):

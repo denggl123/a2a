@@ -102,6 +102,8 @@ class RuntimeManagement:
         self._discovery_error = ""
         self.network = NetworkMonitor()
         self._lock = threading.RLock()
+        self._maintenance_lock = threading.Lock()
+        self._maintenance_closed = False
         legacy = self.store.get("node_settings", "public_service_enabled", None)
         self.public_services = {
             "discovery": True, "samples": True,
@@ -679,7 +681,43 @@ class RuntimeManagement:
                     "task_state": state}
         raise ValueError("CALL_NOT_LOCAL: 这条记录既不是本机待使用（买方），也不是本机供给（卖方）")
 
+    def stop_maintenance(self):
+        """Close admission and wait for an in-flight local disk command."""
+        self._maintenance_closed = True
+        with self._maintenance_lock:
+            pass
+
     def command(self, path: str, body: dict) -> tuple[int, dict]:
+        # Slow local disk work must not hold the public directory, samples,
+        # quotes or trade lock. Keep upgrade trust, prepare and launch serialized.
+        if path in {"/v1/backups", "/v1/restores/validate", "/v1/upgrades/trust",
+                    "/v1/maintenance/configure", "/v1/maintenance/archive", "/v1/maintenance/backup-now",
+                    "/v1/upgrades/preview", "/v1/upgrades/prepare", "/v1/upgrades/apply"}:
+            if not self._maintenance_lock.acquire(blocking=False):
+                raise ValueError("LOCAL_MAINTENANCE_BUSY: 节点维护中，请稍后重试")
+            try:
+                if self._maintenance_closed:
+                    raise ValueError("LOCAL_MAINTENANCE_STOPPED: 节点正在停止，无法接受新的维护任务")
+                if path == "/v1/maintenance/configure":
+                    return 200, self.maintenance.configure(body)
+                if path == "/v1/maintenance/archive":
+                    return 200, self.maintenance.archive()
+                if path == "/v1/maintenance/backup-now":
+                    return 200, self.maintenance.tick(force=True)
+                if path == "/v1/backups":
+                    return 201, self.backups.create(body.get("password"))
+                if path == "/v1/upgrades/trust":
+                    return 200, self.upgrades.trust(body.get("author_did"), body.get("trusted"))
+                if path == "/v1/upgrades/preview":
+                    return 200, self.upgrades.preview(body.get("manifest"), body.get("path"))
+                if path == "/v1/upgrades/prepare":
+                    return 201, self.upgrades.prepare(body.get("manifest"), body.get("path"), body.get("password"))
+                if path == "/v1/upgrades/apply":
+                    return 202, self.upgrades.launch(body.get("pending_id"))
+                if path == "/v1/restores/validate":
+                    return 200, self.backups.validate(str(body.get("path") or ""), body.get("password"))
+            finally:
+                self._maintenance_lock.release()
         if path == "/v1/onboarding/first-trade":
             return self.onboarding.first_trade(body)
         if path == "/v1/integrations/a2a/preview":
@@ -696,9 +734,6 @@ class RuntimeManagement:
         if path=="/v1/workflows/rollback":
             row=self.workflows.rollback(body);self._sync_discovery();return 200,row
         if path=="/v1/reviewers/configure":return 200,self.reviewers.configure(body)
-        if path=="/v1/maintenance/configure": return 200,self.maintenance.configure(body)
-        if path=="/v1/maintenance/archive": return 200,self.maintenance.archive()
-        if path=="/v1/maintenance/backup-now": return 200,self.maintenance.tick(force=True)
         if path=="/v1/assets/limits": return 200,self.assets.book.configure(body)
         for prefix, service in (("/v1/task-quality/", self.task_quality), ("/v1/calibration/", self.calibration)):
             if path.startswith(prefix):
@@ -752,18 +787,6 @@ class RuntimeManagement:
                 return 200, self.reconnect.configure(enabled=body.get("enabled"), expected_revision=body.get("expected_revision"))
             if path == "/v1/assets/fetch":
                 return 201, self.assets.fetch(body.get("trade_uid"), body.get("asset_id"))
-            if path == "/v1/backups":
-                return 201, self.backups.create(body.get("password"))
-            if path == "/v1/upgrades/trust":
-                return 200, self.upgrades.trust(body.get("author_did"), body.get("trusted"))
-            if path == "/v1/upgrades/preview":
-                return 200, self.upgrades.preview(body.get("manifest"), body.get("path"))
-            if path == "/v1/upgrades/prepare":
-                return 201, self.upgrades.prepare(body.get("manifest"), body.get("path"), body.get("password"))
-            if path == "/v1/upgrades/apply":
-                return 202, self.upgrades.launch(body.get("pending_id"))
-            if path == "/v1/restores/validate":
-                return 200, self.backups.validate(str(body.get("path") or ""), body.get("password"))
             if path.startswith("/v1/disputes/") and path.endswith("/messages"):
                 dispute_id = path.removeprefix("/v1/disputes/").removesuffix("/messages")
                 return 201, self.resolutions.post(dispute_id, kind=body.get("kind", "REPLY"),

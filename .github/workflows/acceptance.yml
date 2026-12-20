@@ -39,7 +39,9 @@ jobs:
           python -m pip install -r requirements.txt -r requirements-test-payment.txt PyInstaller==6.22.3
           python -m pip install --no-deps -e packages/a2n-kernel -e packages/a2n-p2p -e packages/a2n-acceptance -e packages/a2n-sdk -e packages/a2n-node
       - name: Check release metadata and documentation
-        run: python scripts/release_check.py
+        run: |
+          python scripts/release_check.py
+          python distribution/windows/verify.py --unit
       - name: Run all Python tests
         run: python -m pytest tests -o addopts="" -q
       - name: Check console logic
@@ -59,6 +61,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           python -m a2n_node.product_cli first-trade --quantity 100
+          python examples/table_markdown/compare.py --execute
           python -m pip install -r examples/interop/requirements.txt
           npm install --prefix .tmp/mcp-reference --no-save --ignore-scripts --no-audit --no-fund @modelcontextprotocol/server-everything@2.4.1
           python examples/interop/check.py --everything .tmp/mcp-reference/node_modules/@modelcontextprotocol/server-everything

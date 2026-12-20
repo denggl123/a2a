@@ -24,7 +24,9 @@ class AutomaticTrade:
                 return self._execute(body, command)
             except Exception as exc:
                 row = self.store.get("automatic_trades", command)
-                if row:
+                # A conflicting retry must never replace the frozen request
+                # or postpone recovery of the original, authorized order.
+                if row and row.get("fingerprint") == digest(body):
                     attempts = row.get("recovery_attempts", 0) + 1
                     code = str(exc).split(":", 1)[0]
                     code = code if re.fullmatch(r"[A-Z][A-Z0-9_]{0,100}", code) else None
@@ -43,25 +45,33 @@ class AutomaticTrade:
         for command, row in rows:
             if len(recovered) >= limit or stopping():
                 break
-            delivery = (row.get("result") or {}).get("delivery") or {}
-            if row.get("finished") and query_unresolved(delivery):
-                row = {**row, "finished": False}
-                self.store.put("automatic_trades", command, row)
-            if row.get("finished") or row.get("next_attempt_at", 0) > time.time():
+            if row.get("next_attempt_at", 0) > time.time():
                 continue
-            body = row.get("body")
-            # Older paid rows can be recovered from their frozen preparation. An older
-            # free row without an offer identity must never cause a guessed invocation.
-            if not body and row.get("prepare", {}).get("offer_id"):
-                body = {"offer_id": row["prepare"]["offer_id"], "command_id": command}
-            if not body:
+            if row.get("finished") and not query_unresolved((row.get("result") or {}).get("delivery") or {}):
                 continue
-            recovered.append(command)
-            try:
-                self.execute(body)
-            except Exception:
-                # execute persisted the diagnostic and backoff before returning here.
-                pass
+            # A manual query may have settled this job since the worker scanned
+            # the queue. Never reopen or overwrite a newer completed result.
+            with self.payments._lock:
+                row = self.store.get("automatic_trades", command)
+                if not row or stopping() or row.get("next_attempt_at", 0) > time.time():
+                    continue
+                delivery = (row.get("result") or {}).get("delivery") or {}
+                if row.get("finished") and not query_unresolved(delivery):
+                    continue
+                if row.get("finished"):
+                    self.store.put("automatic_trades", command, {**row, "finished": False})
+                body = row.get("body")
+                # Older paid rows can use the frozen offer. Never guess a free order.
+                if not body and row.get("prepare", {}).get("offer_id"):
+                    body = {"offer_id": row["prepare"]["offer_id"], "command_id": command}
+                if not body:
+                    continue
+                recovered.append(command)
+                try:
+                    self.execute(body)
+                except Exception:
+                    # execute persisted the diagnostic and backoff before returning here.
+                    pass
         return recovered
 
     def call(self, scope, request):
@@ -218,9 +228,17 @@ class AutomaticTrade:
                     and (delivery.get("metadata", {}).get("technical_delivery") is True
                          or delivery.get("state") in {"COMPLETED", "ACCEPTED", "SETTLED", "REJECTED", "FAILED", "CANCELED"}
                          and not query_unresolved(delivery)))
+        # A query can return normally while the original delivery is still
+        # unknown. Pace only this case. Active work and payment confirmations
+        # keep their existing cadence, and manual original-order queries are immediate.
+        misses = (row.get("unresolved_queries", 0) + 1
+                  if not finished and result["state"] in {"CONFIRMED", "NOT_REQUIRED"}
+                  and query_unresolved(delivery) else 0)
+        delay = min(300, 5 * 2 ** min(6, max(0, misses - 1)))
+        now = time.time()
         self.store.put("automatic_trades", command, {**row, "state": result["state"],
                        "finished": finished, "result": result, "body": body,
-                       "updated_at": time.time(), "next_attempt_at": time.time() + 5,
+                       "updated_at": now, "next_attempt_at": now + delay, "unresolved_queries": misses,
                        "last_error_type": None, "last_error_code": None, "action_required": False})
         return result
 
