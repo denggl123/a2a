@@ -4,7 +4,7 @@
 
 ## 版本、许可与文档
 
-根目录 `VERSION` 是唯一产品版本，五个 Python 包、SDK 运行时、源码包和 Windows 安装包均须一致。当前为 `0.2.0b12`，属于 Beta 预发布。更改版本时同时更新五份包元数据、`a2n_sdk/version.py` 和变更记录；`release_check.py` 会拒绝遗漏。
+根目录 `VERSION` 是唯一产品版本，五个 Python 包、SDK 运行时、源码包和 Windows 安装包均须一致。当前为 `0.2.0b13`，属于 Beta 预发布。更改版本时同时更新五份包元数据、`a2n_sdk/version.py` 和变更记录；`release_check.py` 会拒绝遗漏。
 
 项目代码使用 [Apache-2.0](../LICENSE)，[NOTICE](../NOTICE) 说明依赖、用户内容及外部 Agent 的许可不随本项目改动。当前文档统一从 [文档入口](README.md) 导航；历史设计保留但不作为当前兼容或完成率承诺。安全问题及真实资金限制见 [SECURITY](../SECURITY.md)。
 
@@ -14,9 +14,10 @@
 
 1. Windows 与 Linux/Python 的完整测试，包含真实私有 EVM 与积分/MCP 两节点交易。
 2. 前端逻辑校验，临时隔离节点的真实浏览器控制台验收。
-3. 元数据、许可证、当前文档链接及源码包完整性检查。
+3. 检查元数据、许可证、文档链接和源码包完整性。Linux 解压后独立安装，验证两笔无密钥免费试用、无密钥拒绝常驻启动，以及配置密钥后的完整自检。
 4. Windows 完整安装包候选构建，执行 doctor、首次交易和供给自检。核对版本、源码与程序摘要，并从独立文本服务核对预览零调用和执行一次。
 5. Linux 上用 A2A 和 MCP 官方 SDK、MCP Everything 服务与 stdio 客户端验证实际交付。桌面运行时不依赖这套验证工具。
+6. 比较 Windows 与 Linux 各自构建的 `a2n-sdk-server.tar.gz` 的 SHA-256。摘要缺失或不同都会导致验收失败。路径按 UTF-8 字节排序，避免不同系统对大小写的处理改变顺序。
 
 核对[开发分支运行记录](https://github.com/denggl123/a2a/actions/workflows/acceptance.yml?query=branch%3Adev)对应的提交号及各项结果。Python、前端和浏览器各自独立报告，命令失败就停止当前任务。2026 年 12 月 18 日修复前的 Windows 汇总状态可能掩盖 Python 失败，请复核原始日志。测试使用随机身份、临时 home 和测试链。
 

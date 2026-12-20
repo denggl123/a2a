@@ -1,4 +1,4 @@
-<!-- source: ce5e695f4649 -->
+<!-- source: c1fc26e09aeb -->
 > Current status and the full module map are in [PROJECT-STATUS](PROJECT-STATUS.en.md). This page describes product boundaries; past deployment numbers are history, and the current installer and actual nodes must be confirmed by inspection.
 
 # The complete desktop SDK and its module boundaries
@@ -21,7 +21,7 @@ After that, double-click `start-sdk.bat`. Command entry points:
 .venv\Scripts\a2n-sdk.exe doctor
 ```
 
-`a2n-node serve`, `python scripts/bootstrap.py` and the old install scripts remain compatible; the old install scripts hand over to bootstrap. `--check` runs the full self-check, `--dry-run` installs nothing, and `--launch` starts after installing.
+`a2n-node serve` and the source install scripts remain available. On Linux, `python3 scripts/bootstrap.py` can install and verify a trial without `A2N_STORAGE_KEY`. Only the isolated doctor process gets a disposable key. A persistent node and `--check` require the node’s own storage key. Both `--launch` and `install.sh` check this requirement before changing the environment. `--dry-run` prints the plan.
 
 Those are source-install entry points and need to download dependencies. The standalone program `artifacts/A2N.exe` bundles the runtime and all five packages; double-clicking it opens an install and offline-recovery page, and it can register a start-at-login entry for the current user; when the system refuses to modify an existing scheduled task, use the current-user login entry point instead. There is no system tray and no MSI yet. Linux and containers still configure storage protection through `A2N_STORAGE_KEY`.
 

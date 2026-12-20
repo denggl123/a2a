@@ -28,6 +28,10 @@ from .task_view import task_view as _task_view
 
 
 class _LocalServer(ThreadingHTTPServer):
+    # The console fetches 14 scripts and their initial state in bursts. The
+    # stdlib backlog of 5 on supported Pythons can drop loopback connections
+    # during a reload, especially on Windows. The public entry is independent.
+    request_queue_size = 64
     # Windows 的 SO_REUSEADDR 允许第二个 socket 静默绑定同一端口（行为未定义）——
     # 个人电脑上"启动成功其实是别人在听"比报错更糟。POSIX 保留 reuseaddr 以便快速重启。
     allow_reuse_address = sys.platform != "win32"

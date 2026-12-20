@@ -49,7 +49,9 @@ def release_files():
         files += [p for p in (ROOT / directory).rglob('*') if p.is_file()
                   and p.suffix in {'.py', '.md', '.json', '.sol', '.yaml', '.yml'}
                   and '__pycache__' not in p.parts]
-    return sorted(set(files))
+    # pathlib.Path ordering follows the host filesystem's case rules.
+    # Archive members must follow one byte order on all builders.
+    return sorted(set(files), key=lambda path: path.relative_to(ROOT).as_posix().encode('utf-8'))
 
 
 def source_bytes(path):
@@ -87,6 +89,8 @@ def check(output, hashes):
             if not member.isfile() or member.name in archived:
                 raise ValueError('Unexpected or duplicate archive member')
             archived[member.name] = hashlib.sha256(archive.extractfile(member).read()).hexdigest()
+    if list(archived) != sorted(hashes):
+        raise ValueError('SDK archive contents are not in canonical path order')
     if archived != hashes or report['files'] != len(hashes) or report['bytes'] != output.stat().st_size:
         raise ValueError('SDK archive contents do not match the current sources')
     return report
@@ -109,8 +113,8 @@ def main(argv=None):
         return
     output.parent.mkdir(exist_ok=True)
     import io
-    with output.open('wb') as target, gzip.GzipFile(fileobj=target, filename='', mode='wb', mtime=0) as compressed:
-        with tarfile.open(fileobj=compressed, mode='w') as archive:
+    with output.open('wb') as target, gzip.GzipFile(fileobj=target, filename='', mode='wb', mtime=0, compresslevel=9) as compressed:
+        with tarfile.open(fileobj=compressed, mode='w', format=tarfile.PAX_FORMAT) as archive:
             for path in files:
                 raw = source_bytes(path)
                 info = tarfile.TarInfo(path.relative_to(ROOT).as_posix())

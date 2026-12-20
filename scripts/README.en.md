@@ -1,4 +1,4 @@
-<!-- source: 4756ac09925a -->
+<!-- source: c785e45faae2 -->
 # Current script entry points
 
 Scripts are operations and acceptance tools; the product's only business entry point is still the node's `TradeService` and the full SDK. Start with [current status](../docs/PROJECT-STATUS.en.md). On Windows use the repository's `.venv\Scripts\python.exe`; on a server use the Python environment where the SDK is installed.
@@ -7,7 +7,9 @@ Scripts are operations and acceptance tools; the product's only business entry p
 
 | Purpose | Entry point | Modifies existing nodes |
 |---|---|---|
-| Full source install, self-check and start | root `install.bat` / `install.sh`; `bootstrap.py` | Installs and starts explicitly |
+| Source installation and trial | `python3 scripts/bootstrap.py` | Installs and checks the product. Linux without a key verifies a trial only |
+| Start the full product | root `install.bat`, `install.sh` or `bootstrap.py --launch` | Installs and starts. Supply the node key first on Linux |
+| Unpacked installation check | `source_install_check.py` | Installs a verified archive in a temporary Linux directory and checks two free trials and persistent storage configuration |
 | Installed product self-check, query, stop | `a2n-sdk doctor / request / stop` | Query is read-only; stopping takes an explicit action |
 | Source, documentation and bundle inspection | `project_audit.py` | Read-only; writes a public summary report |
 | Desktop or four-node lab inspection | `project_audit.py --desktop` or `--installed` | The first reads only the desktop. The second also checks three Docker nodes and images. Summary only, no agent calls or payments |

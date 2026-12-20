@@ -10,6 +10,9 @@ concurrency:
   cancel-in-progress: true
 jobs:
   acceptance:
+    outputs:
+      linux_archive: ${{ steps.bundle.outputs.linux_archive }}
+      windows_archive: ${{ steps.bundle.outputs.windows_archive }}
     strategy:
       fail-fast: false
       matrix:
@@ -54,9 +57,21 @@ jobs:
         run: |
           python scripts/console_acceptance.py
       - name: Build and verify server source bundle
+        id: bundle
         run: |
           python scripts/build_sdk_bundle.py
           python scripts/release_check.py --artifacts
+          python - <<'PY'
+          import hashlib, os
+          from pathlib import Path
+          key = {"Linux": "linux_archive", "Windows": "windows_archive"}[os.environ["RUNNER_OS"]]
+          digest = hashlib.sha256(Path("artifacts/a2n-sdk-server.tar.gz").read_bytes()).hexdigest()
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+              print(f"{key}={digest}", file=output)
+          PY
+      - name: Install unpacked source in a fresh Linux environment
+        if: runner.os == 'Linux'
+        run: python scripts/source_install_check.py
       - name: Verify the public first trade and reference A2A and MCP tools
         if: runner.os == 'Linux'
         run: |
@@ -91,6 +106,20 @@ jobs:
           include-hidden-files: true
           if-no-files-found: ignore
           retention-days: 14
+  archive-parity:
+    needs: acceptance
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require byte-identical Linux and Windows source packages
+        env:
+          LINUX_ARCHIVE: ${{ needs.acceptance.outputs.linux_archive }}
+          WINDOWS_ARCHIVE: ${{ needs.acceptance.outputs.windows_archive }}
+        shell: bash
+        run: |
+          echo "Linux archive SHA256 $LINUX_ARCHIVE"
+          echo "Windows archive SHA256 $WINDOWS_ARCHIVE"
+          [[ "$LINUX_ARCHIVE" =~ ^[0-9a-f]{64}$ ]]
+          test "$WINDOWS_ARCHIVE" = "$LINUX_ARCHIVE"
   payment-chain:
     runs-on: ubuntu-latest
     steps:

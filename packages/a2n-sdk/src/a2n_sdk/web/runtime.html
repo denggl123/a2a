@@ -85,6 +85,10 @@ table.tbl.cmp-tbl .cmp>div{white-space:nowrap}
   <nav><button class="navbtn on" data-page="find" data-i18n="rt.nav.find"></button><button class="navbtn" data-page="sell" data-i18n="rt.nav.sell"></button><button class="navbtn" data-page="account" data-i18n="rt.nav.account"></button></nav>
 </header>
 <main>
+<div id="moduleError" hidden role="alert" class="error">
+  <span data-i18n="rt.head.incomplete"></span>
+  <button type="button" class="ghost" id="moduleReload" data-i18n="rt.head.reload"></button>
+</div>
 <div id="notice" role="status" aria-live="polite"></div>
 
 <section id="find" class="page on">
@@ -152,6 +156,23 @@ function localize(root){const scope=root||document;
   scope.querySelectorAll('[data-i18n]').forEach(el=>{const v=I18N.text(el.getAttribute('data-i18n'));if(v!==null)el.textContent=v});
   I18N_ATTRS.forEach(pair=>scope.querySelectorAll('['+pair[1]+']').forEach(el=>{const v=I18N.text(el.getAttribute(pair[1]));if(v!==null)el.setAttribute(pair[0],v)}))}
 localize();
+// Module loads are independent of /v1/runtime. Only retry a missing, read-only
+// onboarding script, never code that has run or an API request.
+$('#moduleReload').onclick=()=>location.reload();
+document.addEventListener('error', event=>{
+  const script=event.target;
+  if(script?.tagName!=='SCRIPT')return;
+  const src=script.getAttribute('src');
+  if(!src?.startsWith('/console/'))return;
+  if(src==='/console/onboarding.js' && !script.dataset.retry && !$('#firstUse')){
+    const retry=document.createElement('script');
+    retry.dataset.retry='1';
+    retry.src=src;
+    document.head.appendChild(retry);
+  }else{
+    $('#moduleError').hidden=false;
+  }
+},true);
 /* ---------- 语言切换 ----------
    只有「至少有一条译文」的语言才进选择器（I18N.locales() 的 ready）：点了界面
    一个字都不变的选择器，比没有选择器更糟。补上 en 表第一条译文，选择器自动出现。

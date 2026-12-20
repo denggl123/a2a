@@ -20,7 +20,7 @@ Windows 双击仓库根目录 `install.bat`：
 .venv\Scripts\a2n-sdk.exe doctor
 ```
 
-`a2n-node serve`、`python scripts/bootstrap.py` 和旧安装脚本继续兼容；旧安装脚本统一转交 bootstrap。`--check` 做完整自检，`--dry-run` 不安装，`--launch` 安装后启动。
+`a2n-node serve` 和源码安装脚本继续兼容。Linux 上，`python3 scripts/bootstrap.py` 在没有 `A2N_STORAGE_KEY` 时只安装和验证临时试用。临时密钥仅传入隔离的 doctor 进程。正式节点和 `--check` 必须使用节点自己的存储密钥。`--launch` 和 `install.sh` 会在修改环境前检查该条件。`--dry-run` 只展示安装计划。
 
 上述是源码安装入口，需要下载依赖。独立完整程序 `artifacts/A2N.exe` 已内置运行时与全部五包，双击提供安装和离线恢复页面，并可注册当前用户登录启动；系统拒绝修改已有计划任务时使用当前用户登录入口。尚无系统托盘与 MSI。Linux/容器继续通过 `A2N_STORAGE_KEY` 配置存储保护。
 

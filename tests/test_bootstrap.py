@@ -99,3 +99,84 @@ def test_wrappers_point_at_the_python_entrypoint():
 
 def test_bootstrap_module_compiles():
     subprocess.run([sys.executable, "-m", "py_compile", str(BOOTSTRAP)], check=True)
+
+
+def _assert_isolated_install(monkeypatch, tmp_path, key):
+    """Observe child environments without installing packages in the test process."""
+    import base64
+    from types import SimpleNamespace
+    mod = _load()
+    monkeypatch.setattr(mod.sys, "platform", "linux")
+    if key is not None:
+        monkeypatch.setenv("A2N_STORAGE_KEY", key)
+    else:
+        monkeypatch.delenv("A2N_STORAGE_KEY", raising=False)
+    venv = tmp_path / "venv with spaces"
+    vpy = mod.venv_python(venv)
+    vpy.parent.mkdir(parents=True)
+    vpy.write_bytes(b"")
+    doctors = []
+
+    def spy(command, **kwargs):
+        env = kwargs["env"]
+        if command[-1] == "doctor":
+            doctors.append(env["A2N_STORAGE_KEY"])
+        else:
+            assert "A2N_STORAGE_KEY" not in env
+        assert "--background" not in command and "autostart" not in command
+        return SimpleNamespace(returncode=0, stdout=b"import-ok", stderr=b"")
+
+    monkeypatch.setattr(mod.subprocess, "run", spy)
+    assert mod.main(["--venv", str(venv)]) == 0
+    assert mod.os.environ.get("A2N_STORAGE_KEY") == key
+    assert len(doctors) == 1 and len(base64.b64decode(doctors[0], validate=True)) == 32
+    return doctors[0]
+
+
+def test_linux_trial_checks_encrypted_storage_without_persisting_a_key(monkeypatch, tmp_path, capsys):
+    ephemeral = _assert_isolated_install(monkeypatch, tmp_path, None)
+    log = capsys.readouterr().out
+    assert ephemeral not in log and "Trial ready" in log
+    assert "first-trade --quantity 51" in log and "start --background" not in log
+    assert not list(tmp_path.rglob("*.db")) and not list(tmp_path.rglob("*.env"))
+
+
+def test_injected_key_reaches_doctor_but_not_build_backends(monkeypatch, tmp_path, capsys):
+    import base64
+    key = base64.b64encode(b"k" * 32).decode()
+    assert _assert_isolated_install(monkeypatch, tmp_path, key) == key
+    log = capsys.readouterr().out
+    assert key not in log and "Trial ready" not in log and "start --background" in log
+
+
+@pytest.mark.parametrize("secret", [None, "invalid!", "YWJj"])
+def test_failed_linux_launch_checks_storage_before_install(monkeypatch, tmp_path, secret):
+    mod = _load()
+    monkeypatch.setattr(mod.sys, "platform", "linux")
+    monkeypatch.delenv("A2N_STORAGE_KEY", raising=False)
+    if secret is not None:
+        monkeypatch.setenv("A2N_STORAGE_KEY", secret)
+    monkeypatch.setattr(mod, "plan", lambda *_: pytest.fail("installation should not begin"))
+    message = "STORAGE_KEY_INVALID" if secret else "STORAGE_KEY_MUST_BE_INJECTED"
+    with pytest.raises(SystemExit, match=message):
+        mod.main(["--launch", "--venv", str(tmp_path / "empty")])
+    assert not list(tmp_path.iterdir())
+
+
+def test_linux_explicit_check_does_not_substitute_a_trial_key(monkeypatch, tmp_path):
+    mod = _load()
+    monkeypatch.setattr(mod.sys, "platform", "linux")
+    monkeypatch.delenv("A2N_STORAGE_KEY", raising=False)
+    python = mod.venv_python(tmp_path)
+    python.parent.mkdir(parents=True)
+    python.touch()
+    with pytest.raises(SystemExit, match="STORAGE_KEY_MUST_BE_INJECTED"):
+        mod.main(["--check", "--venv", str(tmp_path)])
+
+
+def test_native_windows_storage_still_works_without_environment_key(monkeypatch):
+    mod = _load()
+    monkeypatch.setattr(mod.sys, "platform", "win32")
+    monkeypatch.delenv("A2N_STORAGE_KEY", raising=False)
+    mod._storage_preflight(persistent=True)
+    assert not mod._requires_key()

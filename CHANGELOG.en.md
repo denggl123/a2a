@@ -1,5 +1,11 @@
-<!-- source: 509ad99f5b6b -->
+<!-- source: 19e872b061c3 -->
 # Changelog
+
+## 0.2.0b13 — 2026-12-20
+
+- Allow an isolated Linux source trial without a key. Persistent starts and full checks still require a retained key. Dependency installers do not receive the node key.
+- Sort archive paths consistently across systems. Acceptance compares the compressed archives and checks installation and two trades on a clean Linux host.
+- Increase the local console listen backlog. Retry a missing onboarding script once and offer a page reload if it still fails. Browser checks simulate dropped requests and verify that no trial is replayed.
 
 ## 0.2.0b12 — 2026-12-20
 

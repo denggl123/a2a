@@ -6,7 +6,9 @@
 
 | 目的 | 入口 | 是否修改现有节点 |
 |---|---|---|
-| 全套源码安装、自检和启动 | 根目录 `install.bat` / `install.sh`；`bootstrap.py` | 显式安装、启动 |
+| 源码安装和试用 | `python3 scripts/bootstrap.py` | 安装、自检。Linux 未配置密钥时只检查临时环境 |
+| 完整启动 | 根目录 `install.bat`、`install.sh` 或 `bootstrap.py --launch` | 安装后启动。Linux 先注入节点密钥 |
+| 解压安装验收 | `source_install_check.py` | Linux 在临时目录安装已核验源码包，运行两笔免费试用和正式配置检查 |
 | 已安装产品自检、查询、停止 | `a2n-sdk doctor / request / stop` | 查询只读；停止需显式操作 |
 | 项目源码/文档/安装包巡检 | `project_audit.py` | 只读，写公开摘要报告 |
 | 桌面或四节点实验环境巡检 | `project_audit.py --desktop` 或 `--installed` | 前者只读桌面，后者另查三个 Docker 节点与镜像。只输出汇总，不调用 Agent、不付款 |

@@ -22,7 +22,7 @@
 
 ## 版本与支付
 
-当前是 **0.2.0b12，适合受控小规模试点的 Beta**。[项目状态、架构与下一阶段](docs/PROJECT-STATUS.md) 是当前评估入口；[脚本说明](scripts/README.md) 区分安装、只读巡检与实际业务验收。历史完成率不代表当前状态。
+当前是 **0.2.0b13，适合受控小规模试点的 Beta**。[项目状态、架构与下一阶段](docs/PROJECT-STATUS.md) 是当前评估入口；[脚本说明](scripts/README.md) 区分安装、只读巡检与实际业务验收。历史完成率不代表当前状态。
 
 支付已接入[统一支付协调层](docs/PAYMENT-COORDINATION.md)：双方签名协商、明确付款、收费 Agent 调用、原付款核对和独立退款。支持原生币直接转账、x402 v2 EIP-3009 及[独立积分模块](docs/POINTS.md)。积分支持供应方真实服务发行、主动加分、欠账与还账、自愿比例及多方兑换。安装后默认未配置钱包、额度和积分接受表。前 10 次免费技术交付仍一定公开为脱敏样品，业务层跳过所有结算。
 
@@ -45,7 +45,9 @@ python scripts\build_desktop_bundle.py     # 产出 artifacts\A2N.exe
 .venv\Scripts\a2n-sdk.exe stop
 ```
 
-Linux：`python scripts/bootstrap.py`；运行前注入 `A2N_STORAGE_KEY`（32 字节 base64）。Windows 使用系统 DPAPI。数据默认在 `%LOCALAPPDATA%/A2N/node`，只有一个加密业务库 `runtime.db`。
+在 Linux 上运行 `python3 scripts/bootstrap.py`，然后用 `.venv/bin/a2n-sdk first-trade --quantity 51` 免费试用。安装自检只在临时目录使用一次性密钥。正式启动、执行 `install.sh` 或 `--check` 前，请通过安全环境注入并长期保管该节点的 `A2N_STORAGE_KEY`（32 个随机字节经 Base64 编码）。已有节点须沿用原密钥。
+
+Windows 默认使用系统 DPAPI。节点数据默认保存在 `%LOCALAPPDATA%/A2N/node` 下的单一加密业务库 `runtime.db`。
 
 Linux 常驻服务安装使用 `scripts/install_server.py`，服务为 `a2n-sdk.service`，运行同一套 5 个包。[服务器安装与本机网络入口](docs/SERVER-DEPLOYMENT.md)。
 
@@ -111,7 +113,7 @@ Docker 桥接验证不包含真实公网 NAT、跨运营商或长期容量。已
 
 ## 项目文档
 
-当前版本 `0.2.0b12` 为 Beta 预发布。项目使用 [Apache-2.0](LICENSE)，依赖及用户内容许可见 [NOTICE](NOTICE)。当前文档统一从[文档入口](docs/README.md)访问；开发与自动验收见[贡献指南](CONTRIBUTING.md)。源码与安装包版本检查不等于已经升级所有运行中的节点。
+当前版本 `0.2.0b13` 为 Beta 预发布。项目使用 [Apache-2.0](LICENSE)，依赖及用户内容许可见 [NOTICE](NOTICE)。当前文档统一从[文档入口](docs/README.md)访问；开发与自动验收见[贡献指南](CONTRIBUTING.md)。源码与安装包版本检查不等于已经升级所有运行中的节点。
 
 - [节点统一迁移](docs/NODE-UNIFICATION.md)
 - [旧体系退役与测试迁移](docs/RETIRED-PLATFORM.md)

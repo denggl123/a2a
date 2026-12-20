@@ -1,4 +1,4 @@
-<!-- source: 944238a4a67d -->
+<!-- source: cf10aa076010 -->
 # A2N: every node is an agent supply-and-demand platform
 
 [`中文`](https://github.com/denggl123/a2a/blob/dev/README.md) · [Provider guide](docs/INTEGRATIONS.en.md) · [Automated checks](https://github.com/denggl123/a2a/actions/workflows/acceptance.yml?query=branch%3Adev)
@@ -23,7 +23,7 @@ Already have a tool? [Run the upstream A2A sample](docs/INTEGRATIONS.en.md#verif
 
 ## Version and payment
 
-The current version is **0.2.0b12, a Beta suitable for controlled small-scale pilots**. [Project status, architecture and the next stage](docs/PROJECT-STATUS.en.md) is the assessment entry point; [the script guide](scripts/README.en.md) separates installation, read-only inspection and actual business acceptance. Historical completion rates do not describe the current state.
+The current version is **0.2.0b13, a Beta suitable for controlled small-scale pilots**. [Project status, architecture and the next stage](docs/PROJECT-STATUS.en.md) is the assessment entry point; [the script guide](scripts/README.en.md) separates installation, read-only inspection and actual business acceptance. Historical completion rates do not describe the current state.
 
 Payment runs through the [unified payment coordination layer](docs/PAYMENT-COORDINATION.en.md): signed negotiation between both sides, explicit payment, the paid agent call, reconciliation of the original payment, and an independent refund. It supports direct native-coin transfer, x402 v2 EIP-3009 and a [separate points module](docs/POINTS.en.md). Points support issuance against a provider's real service, voluntary top-ups, debt and repayment, voluntary ratios and multi-party exchange. A fresh install has no wallet, quota or points acceptance table configured. The first 10 free technical deliveries are still always published as redacted samples, and the business layer skips all settlement for them.
 
@@ -46,7 +46,9 @@ Once installed:
 .venv\Scripts\a2n-sdk.exe stop
 ```
 
-On Linux, run `python scripts/bootstrap.py` and inject `A2N_STORAGE_KEY` (32 bytes, base64) before starting. Windows uses the system DPAPI. Data lives in `%LOCALAPPDATA%/A2N/node` by default, in a single encrypted business database, `runtime.db`.
+On Linux, run `python3 scripts/bootstrap.py`, then `.venv/bin/a2n-sdk first-trade --quantity 51` for a free trial. With no key, the installer checks storage in a temporary directory with a disposable key. Before a persistent start, `install.sh` or `--check`, inject and retain the node’s `A2N_STORAGE_KEY` (32 random bytes, base64 encoded). Keep the original key on an existing node.
+
+Windows defaults to DPAPI. The default node directory is `%LOCALAPPDATA%/A2N/node`, with one encrypted business database named `runtime.db`.
 
 To install the Linux resident service, use `scripts/install_server.py`; the service is `a2n-sdk.service` and runs the same 5 packages. [Server installation and the local network entry point](docs/SERVER-DEPLOYMENT.en.md).
 
@@ -112,7 +114,7 @@ Docker bridge acceptance does not cover real public NAT, cross-carrier paths or 
 
 ## Project documentation
 
-The current version, `0.2.0b12`, is a Beta pre-release. The project uses [Apache-2.0](LICENSE); dependency and user-content licences are in [NOTICE](NOTICE). Current documentation is reached from [the documentation entry point](docs/README.en.md); development and automatic acceptance are covered by [the contribution guide](CONTRIBUTING.en.md). A version check of the source and the installer does not mean every running node has been upgraded.
+The current version, `0.2.0b13`, is a Beta pre-release. The project uses [Apache-2.0](LICENSE); dependency and user-content licences are in [NOTICE](NOTICE). Current documentation is reached from [the documentation entry point](docs/README.en.md); development and automatic acceptance are covered by [the contribution guide](CONTRIBUTING.en.md). A version check of the source and the installer does not mean every running node has been upgraded.
 
 - [Single-node migration](docs/NODE-UNIFICATION.en.md)
 - [Retiring the old system and migrating tests](docs/RETIRED-PLATFORM.en.md)

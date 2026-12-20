@@ -1,7 +1,7 @@
-<!-- source: 73474c792dec -->
+<!-- source: a0ecd3cf4ba4 -->
 # Current project status and the development mainline
 
-Updated on 2026-12-20 for the 0.2.0b12 [public source preview](PILOT.en.md). Historical designs and acceptance reports retain their original dates. Each test and deployment has its own record.
+Updated on 2026-12-20 for the 0.2.0b13 [public source preview](PILOT.en.md). Historical designs and acceptance reports retain their original dates. Each test and deployment has its own record.
 
 ## 1. Product position and value
 

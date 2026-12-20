@@ -60,6 +60,18 @@ const ok = (name, cond, extra = '') => {
   currentPage = page;
   const errors = [];
   page.on('pageerror', e => errors.push('pageerror: ' + e.message));
+  // Browser transport failures are not pageerror events. Record the module
+  // name alone (no URLs, credentials or application response bodies).
+  const failedModules = new Set();
+  function recordModuleFailure(req) {
+    const path = new URL(req.url()).pathname;
+    if (/^\/console\/[\w-]+\.js$/.test(path)) {
+      failedModules.add(path);
+      console.log('  Console module load failed: ' + path);
+    }
+  }
+  page.on('requestfailed', recordModuleFailure);
+  page.on('response', r => { if (r.status() >= 400) recordModuleFailure(r.request()); });
   // 断言口径固定中文：无论本机浏览器语言是什么，控制台都按中文渲染，可访问名断言才稳定。
   // 只在「还没选过」时写：每次导航都硬写一遍，后面「切换语言后刷新仍记得」那条就永远验不出来
   // （等于替用户把选择改回中文了）。用一次性 profile，所以首次加载必然是空的。
@@ -594,7 +606,13 @@ const ok = (name, cond, extra = '') => {
     const node = document.querySelector('#connection');
     if (!node) return false;
     const text = node.textContent.trim();
-    return text.length > 0 && text !== 'Connecting' && text !== '正在连接';
+    const modules = document.querySelector('#firstUse h2') && document.querySelector('#firstTrade summary');
+    const alert = document.querySelector('#moduleError');
+    return text.length > 0 && text !== 'Connecting' && text !== '正在连接'
+      && Boolean(modules || (alert && !alert.hidden));
+  }).then(async () => {
+    if (await page.locator('#moduleError').isVisible())
+      throw new Error('Console modules unavailable: ' + [...failedModules].join(', '));
   });
   await page.click('.navbtn[data-page="find"]');
   await page.waitForTimeout(200);
@@ -626,7 +644,6 @@ const ok = (name, cond, extra = '') => {
     page.selectOption('#lang', 'en'),
   ]);
   await waitConnection();
-  await page.waitForTimeout(300);
   const langResult = await page.evaluate(() => ({
     title: document.title,
     refresh: document.querySelector('#refresh').textContent,
@@ -730,6 +747,31 @@ const ok = (name, cond, extra = '') => {
   ok('390px 宽度无横向溢出', overflow <= 2, `溢出 ${overflow}px`);
   await page.screenshot({ path: path.join(OUT, 'node-narrow.png'), fullPage: false });
 
+  // Simulate a dropped static GET on a fresh page. The fallback must not
+  // recreate the DOM twice, invoke an agent, or hide repeated failures.
+  const fault = await browser.newPage({ locale: 'en-US' });
+  fault.on('pageerror', e => errors.push('pageerror: ' + e.message));
+  let attempts = 0, trials = 0;
+  fault.on('request', req => {
+    if (new URL(req.url()).pathname === '/v1/onboarding/first-trade') trials++;
+  });
+  const asset = '**/console/onboarding.js';
+  await fault.route(asset, route => ++attempts === 2 ? route.continue() : route.abort('connectionreset'));
+  await fault.goto(BASE + '/console', {waitUntil:'domcontentloaded'});
+  await fault.waitForSelector('#firstUseSteps li');
+  ok('试用模块首次断开后只补载一次', attempts === 2
+     && await fault.locator('#firstTrade').count() === 1 && await fault.locator('#moduleError').isHidden());
+  await fault.reload({waitUntil:'domcontentloaded'});
+  await fault.waitForSelector('#moduleError');
+  ok('连续断开会停止重试并提示重新加载', attempts === 4
+     && await fault.locator('#moduleReload').innerText() === 'Reload page'
+     && await fault.locator('#firstTrade').count() === 0);
+  await fault.unroute(asset);
+  await Promise.all([fault.waitForNavigation({waitUntil:'domcontentloaded'}), fault.click('#moduleReload')]);
+  await fault.waitForSelector('#firstUseSteps li');
+  ok('恢复后可正常使用且没有重放试用请求', trials === 0
+     && await fault.locator('#firstTrade').count() === 1 && await fault.locator('#moduleError').isHidden());
+  await fault.close();
   ok('页面无 JS 运行时错误', errors.length === 0, errors.join(' | ').slice(0, 200));
   await browser.close();
   if (fails.length) {
