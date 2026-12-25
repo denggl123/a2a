@@ -50,6 +50,34 @@ const ok = (name, cond, extra = '') => {
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
   const errors = [];
   page.on('pageerror', e => errors.push('pageerror: ' + e.message));
+  // Observe each navigation without changing the product or its readiness criteria.
+  // A script load event is evidence that the browser processed that script, not that
+  // every statement succeeded. Pair it with page errors and the actual DOM timeline.
+  const consoleScripts = [], requestPhase = new WeakMap();
+  let localePhase = null;
+  const consoleScriptPath = req => {
+    try {
+      const url = new URL(req.url());
+      return req.resourceType() === 'script' && url.origin === new URL(BASE).origin
+        && url.pathname.startsWith('/console/') ? url.pathname : null;
+    } catch (_) { return null; }
+  };
+  page.on('request', req => {
+    const path = consoleScriptPath(req);
+    if (path && localePhase) requestPhase.set(req, {path, phase: localePhase, started: Date.now()});
+  });
+  page.on('requestfailed', req => {
+    const record = requestPhase.get(req);
+    if (record) consoleScripts.push({...record, durationMs: Date.now() - record.started, error: req.failure()?.errorText || 'unknown'});
+  });
+  page.on('response', res => {
+    const record = requestPhase.get(res.request());
+    if (record) consoleScripts.push({...record, durationMs: Date.now() - record.started, status: res.status()});
+  });
+  const traceLocale = (phase, dom) => {
+    console.log('  locale-trace ' + JSON.stringify({phase, dom, scripts: consoleScripts.filter(r => r.phase === phase), pageErrorCount: errors.length}));
+  };
+  console.log('  browser-version: ' + browser.version() + '; node: ' + process.version + '; platform: ' + process.platform);
   // 断言口径固定中文：无论本机浏览器语言是什么，控制台都按中文渲染，可访问名断言才稳定。
   // 只在「还没选过」时写：每次导航都硬写一遍，后面「切换语言后刷新仍记得」那条就永远验不出来
   // （等于替用户把选择改回中文了）。用一次性 profile，所以首次加载必然是空的。
@@ -577,7 +605,40 @@ const ok = (name, cond, extra = '') => {
      before.fallback === before.fallbackWant,
      before.fallback + ' / 期望 ' + before.fallbackWant);
 
+  // This init script runs on the next three documents only. Keep the observation
+  // bounded, and do not read user data; this acceptance requires a fresh test node.
+  await page.addInitScript(() => {
+    const events = [];
+    const now = () => Math.round(performance.now() * 10) / 10;
+    const record = (event, details = {}) => { if (events.length < 60) events.push({ms: now(), event, ...details}); };
+    let last = '';
+    const snapshot = () => ({
+      heading: document.querySelector('#firstUse h2')?.textContent || '',
+      card: !!document.querySelector('#firstUse'),
+      find: !!document.querySelector('#find'),
+      connection: document.querySelector('#connection')?.textContent || '',
+      readyState: document.readyState,
+    });
+    const observe = () => {
+      const state = snapshot(), key = JSON.stringify(state);
+      if (key !== last) { last = key; record('dom', state); }
+    };
+    Object.defineProperty(window, '__aidayLocaleTrace', {value: () => ({ms: now(), state: snapshot(), events: events.slice()})});
+    new MutationObserver(observe).observe(document, {subtree: true, childList: true, characterData: true});
+    const scriptEvent = e => {
+      const el = e.target;
+      if (el?.tagName !== 'SCRIPT' || !el.src) return;
+      const url = new URL(el.src, location.href);
+      if (url.origin === location.origin && url.pathname.startsWith('/console/')) record('script-' + e.type, {path: url.pathname});
+    };
+    document.addEventListener('load', scriptEvent, true);
+    document.addEventListener('error', scriptEvent, true);
+    document.addEventListener('DOMContentLoaded', () => { observe(); record('domcontentloaded'); });
+    window.addEventListener('load', () => { observe(); record('window-load'); });
+    observe();
+  });
   // 真的从下拉里选英文：这一步会落盘并重载整页。
+  localePhase = 'switch-en';
   await Promise.all([
     page.waitForNavigation({ waitUntil: 'domcontentloaded' }),
     page.selectOption('#lang', 'en'),
@@ -604,7 +665,9 @@ const ok = (name, cond, extra = '') => {
     // 首屏那张「开始使用这台节点」卡片由 onboarding.js 在加载时建 DOM ——
     // 它曾经是切语言之后唯一残留中文的地方（模块建完就没人再管它）。
     onboarding: document.querySelector('#firstUse h2') ? document.querySelector('#firstUse h2').textContent : '',
+    trace: window.__aidayLocaleTrace?.(),
   }));
+  traceLocale(localePhase, langResult.trace);
   ok('切到英文：页面标题真的变了',
      langResult.title === 'A2N · Agent Network Console', langResult.title);
   ok('切到英文：骨架按钮文案跟着变（localize 重填）',
@@ -640,6 +703,7 @@ const ok = (name, cond, extra = '') => {
   // 再手动刷一次：语言选择必须跨刷新记住。这条曾经是坏的 —— UMD 工厂没收到 root，
   // detectLocale/setLocale 里的 root.localStorage 抛 ReferenceError 被 try 吞掉，
   // 「记住选择」和「按浏览器语言自动选」两条路径全都静默失效，逻辑层断不出来。
+  localePhase = 'reload-en';
   await page.reload();
   await page.waitForLoadState('domcontentloaded');
   await waitConnection();
@@ -647,12 +711,15 @@ const ok = (name, cond, extra = '') => {
     title: document.title,
     lang: document.documentElement.lang,
     picked: document.querySelector('#lang') ? document.querySelector('#lang').value : '',
+    trace: window.__aidayLocaleTrace?.(),
   }));
+  traceLocale(localePhase, afterReload.trace);
   ok('刷新后仍是英文（选择写进了 localStorage）',
      afterReload.title === 'A2N · Agent Network Console' && afterReload.lang === 'en',
      afterReload.title + ' / ' + afterReload.lang);
   ok('刷新后选择器回显上次选的英文', afterReload.picked === 'en', afterReload.picked);
   // 切回中文：同样走真实下拉 + 重载。
+  localePhase = 'switch-zh';
   await Promise.all([
     page.waitForNavigation({ waitUntil: 'domcontentloaded' }),
     page.selectOption('#lang', 'zh-CN'),
@@ -663,11 +730,25 @@ const ok = (name, cond, extra = '') => {
     refresh: document.querySelector('#refresh').textContent,
     connection: document.querySelector('#connection').textContent,
     onboarding: document.querySelector('#firstUse h2') ? document.querySelector('#firstUse h2').textContent : '',
+    onboardingExists: !!document.querySelector('#firstUse'),
+    findExists: !!document.querySelector('#find'),
+    readyState: document.readyState,
+    trace: window.__aidayLocaleTrace?.(),
   }));
+  traceLocale(localePhase, backToZh.trace);
   ok('切回中文：标题、按钮、连接状态全部复原',
      backToZh.title === 'A2N · Agent 网络控制台' && backToZh.refresh === '刷新'
      && backToZh.connection.includes('节点在线'), JSON.stringify(backToZh));
   ok('切回中文：模块建的卡片也回到中文', backToZh.onboarding === '开始使用这台节点', backToZh.onboarding);
+  // Preserve the original assertion BEFORE a bounded follow-up observation.
+  // A late heading is diagnostic only; it cannot turn the failed assertion green.
+  if (backToZh.onboarding !== '开始使用这台节点') {
+    try { await page.waitForFunction(() => document.querySelector('#firstUse h2')?.textContent === '开始使用这台节点', undefined, {timeout: 1500}); }
+    catch (_) { /* timeout is evidence of a persistent symptom in this window */ }
+    const followup = await page.evaluate(() => window.__aidayLocaleTrace?.());
+    traceLocale('switch-zh', {followup, pageErrors: errors});
+  }
+  localePhase = null;
 
   // ⑦ 响应式：390px 宽度下页面不许横向溢出
   await page.setViewportSize({ width: 390, height: 800 });
