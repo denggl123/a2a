@@ -24,10 +24,17 @@ def test_private_signed_negotiation_reaches_nat_node_without_revealing_message_t
             lambda p: p, service_id="svc")
         buyer.runtime.import_agent(provider.runtime.project_binding("svc", public_base=provider.runtime.local_base_url), projection_id="use")
         assert buyer.calls.invoke("use", CallRequest(task_id="trade", skill="write", payload="real")).ok
-        dispute = buyer.resolutions.open("use", "trade", "requester", "不满意")
-        message = buyer.resolutions.post(dispute["id"], body={"text": "private business negotiation"}, command_id="send")
-        outbox = buyer.store.get("resolution_outbox", message["message_id"])
-        buyer.store.put("resolution_outbox", message["message_id"], {**outbox, "endpoint": "http://127.0.0.1:18991"})
+        # This test explicitly drives one delivery after replacing the endpoint
+        # and installing the relay inspection hook. Do not let the 2s daemon
+        # worker grab it before those prerequisites or hold drain's try-lock.
+        delivery = buyer.resolution_delivery
+        drain_once = delivery.drain
+        delivery.drain = lambda *args, **kwargs: None
+        with delivery._lock:
+            dispute = buyer.resolutions.open("use", "trade", "requester", "不满意")
+            message = buyer.resolutions.post(dispute["id"], body={"text": "private business negotiation"}, command_id="send")
+            outbox = buyer.store.get("resolution_outbox", message["message_id"])
+            buyer.store.put("resolution_outbox", message["message_id"], {**outbox, "endpoint": "http://127.0.0.1:18991"})
         until = time.monotonic() + 8
         while not provider.metadata_mailbox.lease and time.monotonic() < until:
             time.sleep(.05)
@@ -38,9 +45,14 @@ def test_private_signed_negotiation_reaches_nat_node_without_revealing_message_t
             captured.append(body)
             return original(author, body)
         root.public_metadata_mailbox._forward = inspect
-        buyer.resolution_delivery.drain()
+        # A concurrent drain is intentionally nonblocking; prove that early
+        # return alone does not imply the delivery has run, then execute it.
+        with delivery._lock:
+            drain_once()
+            assert buyer.store.get("resolution_outbox", message["message_id"])["state"] == "READY"
+        drain_once()
         row = buyer.store.get("resolution_outbox", message["message_id"])
-        assert row["state"] == "DELIVERED" and row["route"] == "MAILBOX_ENCRYPTED"
+        assert row["state"] == "DELIVERED" and row["route"] == "MAILBOX_ENCRYPTED", row
         assert provider.store.get("resolution_messages", message["message_id"]) == message
         assert "private business negotiation" not in str(captured) and "sealed_message" in str(captured)
         assert not root.store.items("resolution_messages")

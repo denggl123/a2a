@@ -84,9 +84,13 @@ def test_free_terms_frozen_at_nine_and_bounded_even_when_unknown():
     trials.finish_admission("svc", "a", {"state": "TIMEOUT", "ok": False})
     with pytest.raises(ValueError, match="CAPACITY_LIMIT"):
         trials.admit("svc", "c")
+    import time
+    same_time = time.time()
     for tid in ("b", "a"):
         data = {"state": "COMPLETED", "ok": True, "result": tid}
-        trials.record("svc", tid, data)
+        # Both completions can legitimately have the same timestamp. A fixed
+        # slot must not be sorted after its supplemental sample on a tie.
+        trials.record("svc", tid, data, at=same_time)
         trials.finish_admission("svc", tid, data)
     assert trials.status("svc")["completed"] == 11
     samples = trials.samples("svc")

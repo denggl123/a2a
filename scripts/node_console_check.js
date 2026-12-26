@@ -574,7 +574,8 @@ const ok = (name, cond, extra = '') => {
   //     就永久停在旧语言。所以这里用 selectOption 触发真实的 change 事件、等导航完成再断言，
   //     验的就是用户点下拉之后真正看到的东西。
   // 重载后 #connection 先显示「正在连接」占位，再被 refresh() 换成真实状态。
-  // 只等「非空」会撞上占位那一帧（切回中文时就是这么红了一次），要等占位消失。
+  // The terminal state can be a failure, too. Preserve the sampling timing and
+  // assert the exact online state separately at EVERY navigation.
   const waitConnection = () => page.waitForFunction(() => {
     const node = document.querySelector('#connection');
     if (!node) return false;
@@ -623,7 +624,9 @@ const ok = (name, cond, extra = '') => {
       const state = snapshot(), key = JSON.stringify(state);
       if (key !== last) { last = key; record('dom', state); }
     };
-    Object.defineProperty(window, '__aidayLocaleTrace', {value: () => ({ms: now(), state: snapshot(), events: events.slice()})});
+    const expectedScripts = () => [...document.querySelectorAll('script[src]')].map(el => new URL(el.src, location.href))
+      .filter(url => url.origin === location.origin && url.pathname.startsWith('/console/')).map(url => url.pathname);
+    Object.defineProperty(window, '__aidayLocaleTrace', {value: () => ({ms: now(), state: snapshot(), events: events.slice(), expectedScripts: expectedScripts()})});
     new MutationObserver(observe).observe(document, {subtree: true, childList: true, characterData: true});
     const scriptEvent = e => {
       const el = e.target;
@@ -692,6 +695,10 @@ const ok = (name, cond, extra = '') => {
   ok('切到英文：模块自己建的卡片也换了（onboarding 不是漏网之鱼）',
      langResult.onboarding === 'Get started with this node', langResult.onboarding);
   ok('切换后选择器回显英文', langResult.picked === 'en', langResult.picked);
+  const loadedEveryScript = trace => !!trace && trace.expectedScripts.includes('/console/onboarding.js')
+    && trace.expectedScripts.every(path => trace.events.some(e => e.event === 'script-load' && e.path === path))
+    && !trace.events.some(e => e.event === 'script-error');
+  ok('English switch: all observed console scripts loaded', loadedEveryScript(langResult.trace));
   // 留一张英文界面截图：切换到底长什么样，评审时不用自己跑一遍。
   await page.evaluate(() => window.scrollTo(0, 0));
   await page.waitForTimeout(150);
@@ -711,6 +718,8 @@ const ok = (name, cond, extra = '') => {
     title: document.title,
     lang: document.documentElement.lang,
     picked: document.querySelector('#lang') ? document.querySelector('#lang').value : '',
+    connection: document.querySelector('#connection').textContent,
+    onboarding: document.querySelector('#firstUse h2')?.textContent || '',
     trace: window.__aidayLocaleTrace?.(),
   }));
   traceLocale(localePhase, afterReload.trace);
@@ -718,6 +727,9 @@ const ok = (name, cond, extra = '') => {
      afterReload.title === 'A2N · Agent Network Console' && afterReload.lang === 'en',
      afterReload.title + ' / ' + afterReload.lang);
   ok('刷新后选择器回显上次选的英文', afterReload.picked === 'en', afterReload.picked);
+  ok('English reload: node remains online', afterReload.connection === 'Node online · settings saved', afterReload.connection);
+  ok('English reload: onboarding card still present', afterReload.onboarding === 'Get started with this node', afterReload.onboarding);
+  ok('English reload: all observed console scripts loaded', loadedEveryScript(afterReload.trace));
   // 切回中文：同样走真实下拉 + 重载。
   localePhase = 'switch-zh';
   await Promise.all([
@@ -740,6 +752,7 @@ const ok = (name, cond, extra = '') => {
      backToZh.title === 'A2N · Agent 网络控制台' && backToZh.refresh === '刷新'
      && backToZh.connection.includes('节点在线'), JSON.stringify(backToZh));
   ok('切回中文：模块建的卡片也回到中文', backToZh.onboarding === '开始使用这台节点', backToZh.onboarding);
+  ok('Chinese reload: all observed console scripts loaded', loadedEveryScript(backToZh.trace));
   // Preserve the original assertion BEFORE a bounded follow-up observation.
   // A late heading is diagnostic only; it cannot turn the failed assertion green.
   if (backToZh.onboarding !== '开始使用这台节点') {

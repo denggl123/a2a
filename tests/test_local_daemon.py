@@ -55,6 +55,43 @@ def protector():
     return EnvironmentProtector(base64.b64encode(os.urandom(32)).decode())
 
 
+def test_local_http_listener_has_headroom_for_parallel_console_reload():
+    from http.server import BaseHTTPRequestHandler
+    from a2n_sdk.local_api import _LocalServer
+
+    class Echo(BaseHTTPRequestHandler):
+        def do_GET(self):
+            self.send_response(200)
+            self.send_header("Content-Length", "2")
+            self.end_headers()
+            self.wfile.write(b"ok")
+
+    server = _LocalServer(("127.0.0.1", 0), Echo)
+    clients = []
+    worker = None
+    try:
+        # Hold accept() until all 16 clients are queued. The old queue of 5
+        # cannot accept this burst on Linux; the real listener must have room.
+        for _ in range(16):
+            clients.append(socket.create_connection(server.server_address, timeout=1))
+        worker = threading.Thread(target=server.serve_forever, daemon=True)
+        worker.start()
+        for client in clients:
+            client.sendall(b"GET / HTTP/1.0\r\nHost: localhost\r\n\r\n")
+            with client.makefile("rb") as response:
+                assert response.readline().startswith(b"HTTP/1.0 200")
+                while response.readline() not in (b"\r\n", b""):
+                    pass
+                assert response.read() == b"ok"
+    finally:
+        for client in clients:
+            client.close()
+        if worker:
+            server.shutdown()
+            worker.join(timeout=2)
+        server.server_close()
+
+
 def test_restart_keeps_identity_accounts_mounts_and_local_projection(tmp_path, protector):
     daemon = Daemon(tmp_path, port=0, protector=protector).start()
     did = daemon.identity.did
@@ -180,9 +217,11 @@ def test_optional_volunteer_directory_discovers_then_calls_provider_directly(tmp
         buyer = Daemon(tmp_path / "buyer", port=0, protector=protector,
                        public_nodes=[base]).start()
         try:
+            # This is a discovery/call/signature contract, not a 200ms latency
+            # benchmark. Use the default bounded search budget on shared CI.
             status, search = buyer.management.command("/v1/discovery/search", {
-                "skill": "echo", "timeout": 0.2})
-            assert status == 200 and search["count"] == 1
+                "skill": "echo", "timeout": 2.0})
+            assert status == 200 and search["count"] == 1, (status, search.get("errors"), search.get("search"))
             assert search["results"][0]["source"] == "public-node"
             found = search["cards"][0]
             assert found["url"] == base + "/a2a/volunteer_echo"
@@ -240,9 +279,11 @@ def test_optional_sealed_relay_calls_nat_provider_without_exposing_payload(tmp_p
         monkeypatch.setattr(relay.relay_service, "submit", capture)
         caller = Daemon(tmp_path / "caller", port=0, protector=protector,
                         public_nodes=[relay_base]).start()
-        found = caller.management.command("/v1/discovery/search", {
-            "skill": "echo"})[1]["cards"]
-        assert any(c["url"] == projected["url"] for c in found)
+        status, search = caller.management.command("/v1/discovery/search", {"skill": "echo"})
+        assert status == 200
+        found = search["cards"]
+        assert any(c["url"] == projected["url"] for c in found), (
+            search.get("errors"), search.get("search"), [c.get("url") for c in found])
         imported = caller.runtime.import_agent(projected)
         outcome = caller.runtime.invoke_projection(imported.projection_id,
             CallRequest(task_id="relay-private-task", skill="echo",

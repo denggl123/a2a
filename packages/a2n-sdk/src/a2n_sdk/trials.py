@@ -279,7 +279,15 @@ class TrialBook:
         sid = str(service_id or "")
         rows = [s for s in self.store.items(SAMPLE_NS).values()
                 if s.get("service_id") == sid]
-        rows.sort(key=lambda s: str(s.get("at") or ""))
+        # Completions can share a wall-clock timestamp, particularly on Windows.
+        # Preserve fixed initial slots ahead of supplemental samples for a tie;
+        # task ID supplies deterministic display order only, not a time claim.
+        def sort_key(sample):
+            slot = sample.get("slot")
+            has_initial_slot = type(slot) is int and slot > 0
+            return (str(sample.get("at") or ""), not has_initial_slot,
+                    slot if has_initial_slot else 0, str(sample.get("task_id") or ""))
+        rows.sort(key=sort_key)
         return rows[:max(1, min(int(limit), 100))]
 
     def sample(self, service_id: str, task_id: str) -> dict | None:
