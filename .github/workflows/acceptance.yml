@@ -30,29 +30,40 @@ jobs:
         with:
           node-version: '22'
       - name: Install product and test dependencies
+        id: product_dependencies
+        shell: bash
         run: |
           python -m pip install -r requirements.txt -r requirements-test-payment.txt PyInstaller==6.22.3
           python -m pip install --no-deps -e packages/a2n-kernel -e packages/a2n-p2p -e packages/a2n-acceptance -e packages/a2n-sdk -e packages/a2n-node
-      - name: Metadata and full tests
-        run: |
-          python scripts/release_check.py
-          python -m pytest tests -q
-          node scripts/runtime_logic_check.js
+      - name: Release metadata
+        run: python scripts/release_check.py
+      - name: Full Python tests
+        if: ${{ !cancelled() && steps.product_dependencies.outcome == 'success' }}
+        run: python -m pytest tests -q
+      - name: Runtime logic tests
+        if: ${{ !cancelled() && steps.product_dependencies.outcome == 'success' }}
+        run: node scripts/runtime_logic_check.js
       - name: Install browser acceptance runtime
+        id: browser_dependencies
+        if: ${{ !cancelled() && steps.product_dependencies.outcome == 'success' }}
+        shell: bash
         run: |
           npm install --no-save playwright
           npx playwright install --with-deps chromium
       - name: Real browser acceptance on isolated node
+        if: ${{ !cancelled() && steps.product_dependencies.outcome == 'success' && steps.browser_dependencies.outcome == 'success' }}
         shell: bash
         run: |
           export A2N_CHROME="$(node -p "require('playwright').chromium.executablePath()")"
           python scripts/console_acceptance.py
       - name: Build and verify server source bundle
+        shell: bash
         run: |
           python scripts/build_sdk_bundle.py
           python scripts/release_check.py --artifacts
       - name: Build and execute Windows candidate
         if: runner.os == 'Windows'
+        shell: bash
         run: |
           python scripts/build_desktop_bundle.py --unsigned
           python scripts/release_check.py --artifacts --desktop --doctor

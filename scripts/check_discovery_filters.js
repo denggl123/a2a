@@ -8,7 +8,7 @@ const live=process.env.LIVE_DISCOVERY==='1';
 const get=url=>new Promise((resolve,reject)=>http.get(url,r=>{let body='';r.setEncoding('utf8');r.on('data',c=>body+=c);r.on('end',()=>{try{assert.equal(r.statusCode,200);resolve(JSON.parse(body))}catch(e){reject(e)}})}).on('error',reject));
 (async()=>{
  fs.mkdirSync(OUT,{recursive:true});
- const browser=await chromium.launch({executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',args:['--no-proxy-server']});
+ const browser=await chromium.launch({executablePath:process.env.A2N_CHROME||'C:/Program Files/Google/Chrome/Application/chrome.exe',args:['--no-proxy-server']});
  const page=await browser.newPage({viewport:{width:1440,height:1000}}),errors=[],checks=[],actions=[];
  const check=(name,passed)=>{assert(passed,name);checks.push(name);console.log('PASS '+name)};
  let tracking=false;
@@ -64,7 +64,7 @@ const get=url=>new Promise((resolve,reject)=>http.get(url,r=>{let body='';r.setE
   await page.click('#facets details summary');await facet('provider',facts.did).click();
   check('供给方节点条件与样品阶段组合生效',await page.evaluate(did=>found.length>0&&found.every(i=>i.key.provider_did===did&&i.card['x-a2n'].trial.ended===false),facts.did));
   check('完整供给方身份可在已选条件中查看',(await page.textContent('#resmeta')).includes(facts.did));
-  check('更多条件覆盖格式、币种、标签、版本、来源与验签',await page.locator('#facets .facet').count()===17);
+  check('更多条件覆盖格式、币种、标签、版本、来源与验签',await page.locator('#facets .facet').count()===19);
   await clear();await facet('pay','points').click();await page.click('#vwList');
   check('列表明确展示支付与积分条件',(await page.textContent('#results')).includes('支付与积分条件')&&(await page.textContent('#results')).includes('支持积分'));
   await page.click('#vwCompare');check('对比视图同时展示支付与历史证据',(await page.textContent('#results')).includes('支付与积分条件')&&(await page.textContent('#results')).includes('历史信誉'));

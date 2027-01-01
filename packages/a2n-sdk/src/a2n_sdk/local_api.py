@@ -32,6 +32,10 @@ class _LocalServer(ThreadingHTTPServer):
     # 个人电脑上"启动成功其实是别人在听"比报错更糟。POSIX 保留 reuseaddr 以便快速重启。
     allow_reuse_address = sys.platform != "win32"
     daemon_threads = True
+    # Chromium requests static modules and API data in parallel during a reload.
+    # The inherited Python 3.11/3.12 queue of 5 can overflow before accept() runs.
+    # Bound the waiting queue without changing the bind address or auth checks.
+    request_queue_size = 64
 
 
 class LocalA2AGateway:
