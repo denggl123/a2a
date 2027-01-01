@@ -25,10 +25,16 @@ def main(argv=None):
     node = Daemon(output / 'home', port=0, protector=protector, beacon=False).start()
     try:
         env = {**os.environ, 'A2N_NODE_BASE':node.runtime.local_base_url, 'OUT':str(output / 'browser')}
+        (output / 'browser').mkdir(exist_ok=True)
+        workshop = subprocess.run([args.node, str(ROOT / 'scripts/check_workshop_filters.js')],
+                                  cwd=ROOT, env={**env, 'A2N_RESULT': str(output / 'browser' / 'workshop-result.json')},
+                                  timeout=120)
+        # Run the original browser suite even when the workshop fails so no
+        # evidence is masked; report either exit status as a failed gate.
         result = subprocess.run([args.node, str(ROOT / 'scripts/node_console_check.js')],
                                 cwd=ROOT, env=env, timeout=240)
         print('Browser output: ' + str(output / 'browser'))
-        return result.returncode
+        return workshop.returncode or result.returncode
     finally:
         node.stop()
 

@@ -1,4 +1,4 @@
-<!-- source: 19f49685d217 -->
+<!-- source: ef6bcea43b35 -->
 # Filtering and display after discovery
 
 ## 1. Layers and data flow
@@ -69,3 +69,29 @@ The later eight-dimension scoring, personal preferences, quality normalisation, 
 - The local management interface serves `/console/discovery.js`; no public discovery request or payment interface is extended.
 - `scripts/runtime_logic_check.js`: declaration recognition, combined filtering, unknown fields, zero hits and isolation from any request.
 - `scripts/check_discovery_filters.js`: browser interaction checks against real listed offering cards, with support for the real coordination-discovery mode of an installed node; it never executes or pays an agent.
+
+### Empty public directory results
+
+For `GET /public/v1/agents?skill=...`, `count` is only the number of returned matching cards, subject to the existing card-count and byte bounds. `catalog_total` counts distinct known public endpoint URLs across all skills in this node's local view (local public projections, fresh verified peer cache, and active relay leases when enabled). It excludes private imports, stale peer observations and expired relay leases; no network query is started. `catalog_scope: node_known_public_endpoints` and `network_complete: false` make the scope explicit. A zero match with a positive catalog total is different from an empty local view; neither proves no provider exists on the network. If a participating discovery/relay adapter cannot provide this inventory, `catalog_total` is `null`, not zero. These metadata are informational, not signed proof of provider availability or payment acceptance. Existing card signatures, matching, and settlement are unchanged.
+
+### Versioned coverage observation (candidate)
+
+The optional `coverage` object is the additive `a2n-directory-coverage/1` contract. It repeats the normalized skill and effective limit, observation interval (UTC), enabled source names, returned distinct endpoint count, matching endpoint total before the card/byte limit, and number of unreturned matching endpoints. `local_endpoint_coverage` is one of:
+
+- `complete_local_endpoint_view`: every distinct matching endpoint in the observed enabled local sources is represented. Zero can be a complete local observation, never a network-wide negative.
+- `partial_local_endpoint_view`: at least one matching observed endpoint is missing from the bounded response (card cap, byte cap or an earlier adapter cap).
+- `unknown`: a participating adapter did not supply the pre-limit match inventory, or its facts are inconsistent. Counts of missing evidence are null, not zero.
+
+The query remains a single bounded response, **not a paginated exhaustive search**: `pagination_supported=false`. The interval covers source-local observations, not a synchronized network snapshot; the result does not prove identical card versions, reachability, current availability, or settlement capability. Older consumers can keep using existing fields; older adapters yield unknown coverage. The publisher never returns the internal inventories. No network probes, writes, new data source or card signature change.
+
+The SDK's pure `directory_contract.py` owns vocabulary, normalization, endpoint-union aggregation and bounded projection. Local binding, verified peer cache and active relay adapters own their snapshot facts; the HTTP adapter only dispatches. Future pagination would need a separately specified cursor/snapshot contract and consistency semantics, not a fake page number.
+
+### Explicit payment declaration filters (candidate)
+
+The old combined currency facet remains for compatibility. Two additional local filters distinguish price currency from a declared route. A route key is the bounded JSON array `[method, currency, network, asset]`, all from **one** payment-method declaration, with aliases normalized and missing asset displayed as undeclared. Missing method/currency/network or oversized keys cannot be selected as a precise route. This is a card-level local declaration filter on the cards at hand (not a selected skill's tariff), not proof of quote eligibility or funds; do not join currency and network across methods. The contract does not perform network pagination or settlement.
+
+Acceptance case: A is priced in ATTO with no route; B is priced in USD and declares ATTO on atto:live. A price-only query returns A; a route filter returns B in either order, not B on atto:beta or a different asset. Both counts may be one; verify returned card identities. For a partial catalog, never report a global absence from a first response.
+
+### Recovery compatibility (candidate regression)
+
+The current bilateral v1 receipts commit to canonical JSON (sorted object keys), not the exact HTTP serialization bytes. Reordering object keys is a safe replay; a freshly signed changed value, changed numeric representation (1 versus 1.0 in this implementation), or added field must not replace the existing recorded result. A verified original retry after conflicts returns the prior outcome without another execution. Keep this tested contract; an exact-wire-byte mode would require explicit negotiation and a new protocol/version, not a silent hash change. This is the current local Python implementation's interoperability boundary, not a claim of a cross-language canonical JSON standard.

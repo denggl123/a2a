@@ -23,6 +23,24 @@
     // points_method is a node module declaration, not this Agent's service policy.
     return [...pay];
   }
+  // Keep the union filter unchanged; this separate view identifies where each declaration came from.
+  function currencyEvidence(card){
+    const ext=object(card?.['x-a2n'])?card['x-a2n']:{},book=object(ext.price_book)?ext.price_book:object(card?.price_book)?card.price_book:{};
+    const priced=[];for(const skill of Object.values(book))if(object(skill))priced.push(...Object.keys(skill));
+    const priceCurrencies=strings(priced);
+    const text=v=>typeof v==='string'&&v.length>0&&v.length<=512?v:'';
+    const methods=Array.isArray(ext.payments?.methods)?ext.payments.methods.filter(object):[];
+    const routes=methods.filter(m=>text(m.method)&&lookup(aliases,m.method)!=='points').map(m=>({method:lookup(aliases,m.method),currency:text(m.currency),network:text(m.network),asset:text(m.asset)}));
+    const methodCurrencies=strings(routes.map(m=>m.currency));
+    return {priceCurrencies,methodCurrencies,routes,unconfirmed:priceCurrencies.filter(v=>!methodCurrencies.includes(v))};
+  }
+  // Versioned local declaration selector. Match a single complete method tuple;
+  // never join currency from one method with network from another.
+  function routeKey(route){
+    if(!route.method||!route.currency||!route.network)return '';
+    const key=JSON.stringify([route.method,route.currency,route.network,route.asset||'']);
+    return key.length<=512?key:'';
+  }
   function facts(item){
     const c=object(item?.card)?item.card:{},ext=object(c['x-a2n'])?c['x-a2n']:{},skills=Array.isArray(c.skills)?c.skills.filter(object):[];
     const methods=Array.isArray(ext.payments?.methods)?ext.payments.methods.filter(object):[];
@@ -34,7 +52,10 @@
     const fallback=v=>v.length?[...new Set(v)]:[UNKNOWN];
     const trial=ext.trial,sample=object(trial)&&trial.cap===10&&typeof trial.ended==='boolean'?[trial.ended?'GRADUATED':'INITIAL_FREE']:[UNKNOWN];
     const provider=item?.key?.provider_did||ext.projection?.node_did||ext.origin?.node_did;
+    const evidence=currencyEvidence(c);
     return {pay:fallback(payments(c)),pointMode:fallback(points(c)),currency:fallback([...currencies]),
+      priceCurrency:fallback(evidence.priceCurrencies),
+      paymentRoute:fallback(evidence.routes.map(routeKey).filter(Boolean)),
       chain:fallback(strings(methods.map(m=>m.network)).concat(payments(c).includes('points')?['a2n']:[])),provider:fallback(typeof provider==='string'&&provider?[provider]:[]),
       version:fallback(typeof c.version==='string'&&c.version?[c.version]:[]),
       input:fallback(declaredModes('defaultInputModes')),output:fallback(declaredModes('defaultOutputModes')),
@@ -47,6 +68,16 @@
   }
   function label(key,value){
     if(value===UNKNOWN)return I18N.t(key==='verification'?'discovery.verification_unknown':'discovery.undeclared');
+    if(key==='paymentRoute'){
+      try{
+        const tuple=JSON.parse(value);
+        if(Array.isArray(tuple)&&tuple.length===4&&tuple.every(x=>typeof x==='string')){
+          const [method,currency,network,asset]=tuple;
+          return label('pay',method)+' · '+currency+' · '+network+' · '+(asset||I18N.t('discovery.undeclared'));
+        }
+      }catch(_){}
+      return value;
+    }
     if(key==='pay'){
       if(value.startsWith('direct_pay:'))return I18N.t('discovery.pay.direct_pay',{detail:value.slice(11)});
       const mapped=I18N.text('discovery.pay.'+value);
@@ -66,5 +97,5 @@
     return value;
   }
   function toggle(value,next){const selected=choices(value);return !next?'':selected.includes(next)?selected.filter(v=>v!==next):[...selected,next]}
-  window.A2NDiscovery={facts,payments,points,matches,label,choices,toggle,UNKNOWN};
+  window.A2NDiscovery={facts,payments,points,currencyEvidence,routeKey,matches,label,choices,toggle,UNKNOWN};
 })();

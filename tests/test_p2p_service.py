@@ -106,6 +106,17 @@ def test_public_directory_uses_only_verified_cached_cards_without_network_query(
         discovery._remember(peer.did, peer_card["url"], card_hash(peer_card), peer_card)
         cards = discovery.directory_cards("ocr")
         assert cards == [own_card, peer_card]
+        matched, catalog = discovery.directory_snapshot("missing")
+        assert matched == [] and catalog == {own_card["url"], peer_card["url"]}
+        matched, catalog = discovery.directory_snapshot("ocr", limit=1)
+        assert matched == [own_card] and len(catalog) == 2
+        matched, catalog = discovery.directory_snapshot("ocr", max_age=-1)
+        assert matched == [own_card] and catalog == {own_card["url"]}
+        observation = discovery.directory_observation("ocr", limit=1)
+        assert observation.cards == [own_card]
+        assert observation.matching_urls == {own_card["url"], peer_card["url"]}
+        expired = discovery.directory_observation("ocr", max_age=-1)
+        assert expired.matching_urls == {own_card["url"]}
         assert discovery.route_hints(peer.did)[0]["endpoint"] == peer_card["url"]
         assert discovery.route_hints(owner.did)[0]["endpoint"] == own_card["url"]
         cards[0]["name"] = "tampered copy"

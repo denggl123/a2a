@@ -7,8 +7,10 @@ from __future__ import annotations
 
 import json
 import threading
+from datetime import datetime, timezone
 from urllib.parse import urlsplit
 
+from .directory_contract import DirectoryObservation, directory_response, query
 from .disputes import DisputeBook
 from .feedback import FeedbackBook
 from .network import NetworkMonitor
@@ -271,38 +273,42 @@ class RuntimeManagement:
         with self._lock:
             if not self.discovery_public_base:
                 raise ValueError("PUBLIC_ENTRYPOINT_MISSING: 本节点尚未配置可回连的公共 HTTP 入口")
+            wanted, count = query(skill, limit)
+            started_at = datetime.now(timezone.utc).isoformat()
+            observations = []
             if self.discovery:
-                cards = self.discovery.directory_cards(skill, limit=limit)
+                observations.append(("local_public_and_verified_peer_cache",
+                    self._directory_observation(self.discovery, wanted, count)))
             else:
-                wanted = str(skill or "").strip()
-                if not wanted or len(wanted) > 96:
-                    raise ValueError("SKILL_ID_INVALID: 能力标识必须为 1–96 个字符")
-                count = max(1, min(int(limit), 50))
+                listed = [item for item in self.runtime.bindings.list() if self.is_listed(item)]
+                def endpoint(item):
+                    return f"{self.discovery_public_base}/a2a/{item.service_id}"
+                matching = [item for item in listed if wanted in {
+                    str(entry.get("id") or entry.get("name") or "")
+                    for entry in item.source_card.get("skills") or []
+                    if isinstance(entry, dict)}]
                 cards = [self.runtime.project_binding(
                     item.service_id, public_base=self.discovery_public_base)
-                    for item in self.runtime.bindings.list()
-                    if self.is_listed(item) and wanted in {
-                        str(entry.get("id") or entry.get("name") or "")
-                        for entry in item.source_card.get("skills") or []
-                        if isinstance(entry, dict)}][:count]
-            bounded, used_bytes = [], 0
+                    for item in matching[:count]]
+                observations.append(("local_public", DirectoryObservation(
+                    cards, {endpoint(item) for item in listed},
+                    {endpoint(item) for item in matching})))
             if self.relay_service and self.public_services.get("task_relay"):
-                cards.extend(self.relay_service.directory_cards(
-                    str(skill or "").strip(), limit=max(1, min(int(limit), 50))))
-            seen = set()
-            for card in cards:
-                key = str(card.get("url") or "")
-                if key in seen or len(bounded) >= max(1, min(int(limit), 50)):
-                    continue
-                size = len(json.dumps(card, ensure_ascii=False,
-                                      separators=(",", ":")).encode("utf-8"))
-                if used_bytes + size > 2_000_000:
-                    continue
-                bounded.append(card)
-                seen.add(key)
-                used_bytes += size
-            return {"skill": skill, "cards": bounded, "count": len(bounded),
-                    "node_did": self.runtime.node_did}
+                observations.append(("active_relay_leases",
+                    self._directory_observation(self.relay_service, wanted, count)))
+            return directory_response(skill, count, self.runtime.node_did, observations, started_at)
+
+    @staticmethod
+    def _directory_observation(adapter, skill, limit):
+        """Bridge old injected adapters without inferring missing evidence."""
+        observe = getattr(adapter, "directory_observation", None)
+        if callable(observe):
+            return observe(skill, limit=limit)
+        snapshot = getattr(adapter, "directory_snapshot", None)
+        if callable(snapshot):
+            cards, catalog = snapshot(skill, limit=limit)
+            return DirectoryObservation(cards, catalog, None)
+        return DirectoryObservation(adapter.directory_cards(skill, limit=limit), None, None)
 
     def public_samples(self, service_id: str, *, limit: int = 10,
                        cursor: str = "", brief: bool = False) -> dict:

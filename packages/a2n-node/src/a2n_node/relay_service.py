@@ -9,6 +9,7 @@ import uuid
 
 from a2n_kernel.hashing import new_id
 from a2n_p2p import verify_pub
+from a2n_sdk.directory_contract import DirectoryObservation
 
 from .card import card_did, card_skills, did_from_pub, pub_b64, pub_unb64, verify_card
 from .peer import ReplayGuard
@@ -112,10 +113,21 @@ class PublicRelay:
         return {"ok": True, "count": len(checked), "lease_seconds": LEASE_SECONDS}
 
     def directory_cards(self, skill: str, *, limit: int = 30) -> list[dict]:
+        return self.directory_snapshot(skill, limit=limit)[0]
+
+    def directory_snapshot(self, skill: str, *, limit: int = 30) -> tuple[list[dict], set[str]]:
+        """Matching active leases and internal endpoint set from one snapshot."""
+        observation = self.directory_observation(skill, limit=limit)
+        return observation.cards, observation.catalog_urls
+
+    def directory_observation(self, skill: str, *, limit: int = 30) -> DirectoryObservation:
         with self._lock:
             self._prune_locked()
-            return [copy.deepcopy(card) for card, _ in self._cards.values()
-                    if skill in card_skills(card)][:max(0, limit)]
+            catalog = {str(card["url"]) for card, _ in self._cards.values() if card.get("url")}
+            candidates = [card for card, _ in self._cards.values() if skill in card_skills(card)]
+            matching = {str(card["url"]) for card in candidates if card.get("url")}
+            cards = [copy.deepcopy(card) for card in candidates[:max(0, limit)]]
+            return DirectoryObservation(cards, catalog, matching)
 
     def coordination_cards(self, *, limit: int = 256) -> list[dict]:
         """Active provider-signed relay cards, bounded without inventing an all-skill query."""

@@ -31,6 +31,7 @@ from typing import Any, Callable, Iterable
 from urllib.parse import urlsplit
 
 from a2n_p2p import Envelope, Identity, MAX_GOSSIP_BYTES, OFFER, P2PNode
+from a2n_sdk.directory_contract import DirectoryObservation
 
 from .card import card_did, card_hash, card_skills, verify_card
 
@@ -223,21 +224,38 @@ class P2PDiscoveryService:
         unauthenticated HTTP query must not trigger UDP fan-out or card fetches.
         Remote observations expire so an old sighting is not a permanent listing.
         """
+        return self.directory_snapshot(skill, limit=limit, max_age=max_age)[0]
+
+    def directory_snapshot(self, skill: str, *, limit: int = 30,
+                           max_age: float = 300.0) -> tuple[list[dict[str, Any]], set[str]]:
+        """Matching cards and distinct known public endpoint URLs from one locked
+        snapshot. The URL set is internal; public callers get only a count.
+        This is a local view, not a census of the network, and does no I/O.
+        """
+        observation = self.directory_observation(skill, limit=limit, max_age=max_age)
+        return observation.cards, observation.catalog_urls
+
+    def directory_observation(self, skill: str, *, limit: int = 30,
+                              max_age: float = 300.0) -> DirectoryObservation:
+        """Versioned observation with pre-limit distinct matching endpoints."""
         wanted = str(skill or "").strip()
         if not wanted or len(wanted) > 96:
             raise ValueError("P2P_SKILL_ID_INVALID: 能力标识必须为 1–96 个字符")
         count = max(1, min(int(limit), 50))
         now = time.time()
         with self._lock:
+            fresh = [(digest, row["card"]) for digest, row in self._discovered.items()
+                     if now - row["seen_at"] <= max_age]
+            catalog = {str(card["url"]) for card in self._cards.values() if card.get("url")}
+            catalog.update(str(card["url"]) for _, card in fresh if card.get("url"))
             candidates = [
                 (copy.deepcopy(self._cards[sid]), desc["card_hash"])
                 for sid, desc in self._descriptors.items()
                 if wanted in desc["skills"]]
             candidates.extend(
-                (copy.deepcopy(row["card"]), digest)
-                for digest, row in self._discovered.items()
-                if now - row["seen_at"] <= max_age
-                and wanted in card_skills(row["card"]))
+                (copy.deepcopy(card), digest) for digest, card in fresh
+                if wanted in card_skills(card))
+        matching = {str(card["url"]) for card, _ in candidates if card.get("url")}
         result = []
         seen = set()
         used_bytes = 0
@@ -252,7 +270,7 @@ class P2PDiscoveryService:
                 used_bytes += size
                 if len(result) >= count:
                     break
-        return result
+        return DirectoryObservation(result, catalog, matching)
 
     def route_hints(self, did: str, *, max_age: float = 300.0) -> list[dict[str, Any]]:
         """Resolve one DID from already verified cards; never dial on public GET."""

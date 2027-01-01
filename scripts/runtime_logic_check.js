@@ -73,7 +73,7 @@ globalThis.getFound = () => found;
 globalThis.state = disc;
 globalThis.tax = { SKILL_CATEGORY, CATEGORY_ORDER, CATEGORY_REST, BROWSE_SEED };
 globalThis.fns = { skillCat, skillIds, skillNames, tagsOf, regionOf, acceptsOf,
-  priceState, priceList, priceText, attestedOf, srcLabel, payLabel, cardKey,
+  priceState, priceList, priceText, attestedOf, srcLabel, payLabel, paymentText, cardKey,
   discFiltered, discSorted, cnyPrice, browseSkills, money, pricesOf, price,
   statusLabel, unknownState, openDisputeFor,
   trialOf, trialBlock, sampleBlock, projTrial, fmtTime,
@@ -389,6 +389,54 @@ eq('未声明的字段 → 未声明', disc.label('tags', '__undeclared__'), '�
 eq('验签的未知态有专门文案', disc.label('verification', '__undeclared__'), '未提供验签标记');
 eq('积分货币保持「各发行方独立」口径', disc.label('currency', 'points'), '积分（各发行方独立）');
 eq('节点积分网络口径保留', disc.label('chain', 'a2n'), '节点积分网络');
+// A real independent reviewer observed the empty catalog and asked for the price-vs-payment distinction.
+const currencyCard={name:'Fixture',skills:[{id:'echo'}], 'x-a2n':{price_book:{echo:{X:{dimensions:[{amount:1,key:'item'}]}}},payments:{methods:[{method:'evm-native/1',currency:'Y',asset:'asset-y',network:'test-network'}]}}};
+ok('实际页面文字区分 X 标价未确认与 Y 路线',fns.paymentText(currencyCard).includes('标价表声明 X；付款路径未确认')&&fns.paymentText(currencyCard).includes('asset-y'));
+const ce=disc.currencyEvidence(currencyCard);
+eq('价目与付款声明来自不同字段',ce.priceCurrencies,['X']);
+eq('只有付款方法的币种进入付款声明',ce.methodCurrencies,['Y']);
+eq('标价但没有付款方法的币种单独未确认',ce.unconfirmed,['X']);
+eq('原有合并筛选口径仍保持',disc.facts({card:currencyCard}).currency,['X','Y']);
+ok('展示明确标价 X 未确认与付款 Y 的资产网络',fns.paymentText(currencyCard).includes('标价表声明 X；付款路径未确认')&&fns.paymentText(currencyCard).includes('asset-y')&&fns.paymentText(currencyCard).includes('test-network'));
+// Pactrover's workshop case: two cards can each produce count=1 yet have
+// different meanings; test the returned identity, not just the count.
+const routeA={id:'A',card:{skills:[{id:'echo'}],'x-a2n':{price_book:{echo:{ATTO:{}}}}}};
+const routeB={id:'B',card:{skills:[{id:'echo'}],'x-a2n':{price_book:{echo:{USD:{}}},payments:{methods:[{method:'evm-native/1',currency:'ATTO',network:'atto:live',asset:'atto'}]}}}};
+const routeKey=disc.routeKey(disc.currencyEvidence(routeB.card).routes[0]);
+for(const items of [[routeA,routeB],[routeB,routeA]]){
+  eq('只按标价筛选：具体返回A',items.filter(i=>disc.matches(i,{priceCurrency:['ATTO']})).map(i=>i.id),['A']);
+  eq('按同一声明路线筛选：具体返回B',items.filter(i=>disc.matches(i,{paymentRoute:[routeKey]})).map(i=>i.id),['B']);
+}
+const betaRoute=JSON.parse(JSON.stringify(routeB));betaRoute.card['x-a2n'].payments.methods[0].network='atto:beta';
+ok('beta不匹配live路线',!disc.matches(betaRoute,{paymentRoute:[routeKey]}));
+const crossRoute=JSON.parse(JSON.stringify(betaRoute));crossRoute.card['x-a2n'].payments.methods.push({method:'evm-native/1',currency:'USD',network:'atto:live',asset:'usd'});
+ok('不允许把不同支付声明的币种和网络拼起来',!disc.matches(crossRoute,{paymentRoute:[routeKey]}));
+ok('无网络的声明不会生成准确付款路线',!disc.routeKey({method:'native',currency:'ATTO'}));
+ok('同一币种与网络但不同资产不可误匹配',!disc.matches(routeB,{paymentRoute:[disc.routeKey({method:'native',currency:'ATTO',network:'atto:live',asset:'other'})]}));
+ok('旧合并币种筛选仍然兼容',[routeA,routeB].every(i=>disc.matches(i,{currency:['ATTO']})));
+ok('显示具体声明路线而非未声明',disc.label('paymentRoute',routeKey).includes('atto:live'));
+{
+  const saved=ctx.getPool(), prev={...state};
+  ctx.setPool([routeA,routeB]);vm.runInContext('resetDisc();applyDisc()',ctx);
+  ok('新分面注册于实际控制台并生成DOM',Object.hasOwn(state,'priceCurrency')&&Object.hasOwn(state,'paymentRoute')&&[...els.values()].some(el=>el.innerHTML.includes('data-facet="priceCurrency"')&&el.innerHTML.includes('data-facet="paymentRoute"')));
+  state.priceCurrency=['ATTO'];eq('控制台完整筛选只显示标价A',fns.discFiltered().map(i=>i.id),['A']);
+  vm.runInContext('resetDisc()',ctx);state.paymentRoute=[routeKey];eq('控制台完整筛选只显示付款路线B',fns.discFiltered().map(i=>i.id),['B']);
+  vm.runInContext('resetDisc()',ctx);eq('清空条件恢复两个候选',fns.discFiltered().map(i=>i.id),['A','B']);
+  eq('新分面中文标题走I18N',fns.facetTitle('priceCurrency'),'仅标价币种');
+  ctx.I18N.setLocale('en');eq('新分面英文标题走I18N',fns.facetTitle('priceCurrency'),'Price currency only');ctx.I18N.setLocale('zh-CN');
+  ctx.setPool(saved);Object.assign(state,prev);
+}
+
+const matchedCard=JSON.parse(JSON.stringify(currencyCard));matchedCard['x-a2n'].payments.methods[0].currency='X';
+eq('有同币种方法就不再错误标价未确认',disc.currencyEvidence(matchedCard).unconfirmed,[]);
+ok('有声明的付款仍不宣称当前可付款',fns.paymentText(matchedCard).includes('不是当次可付款证明')&&!fns.paymentText(matchedCard).includes('付款路径未确认'));
+const incompleteCard=JSON.parse(JSON.stringify(currencyCard));delete incompleteCard['x-a2n'].payments.methods[0].asset;delete incompleteCard['x-a2n'].payments.methods[0].network;
+ok('缺少资产与网络明确未声明',fns.paymentText(incompleteCard).includes('资产 未声明 / 网络 未声明'));
+const malformedCard=JSON.parse(JSON.stringify(currencyCard));malformedCard['x-a2n'].payments.methods=[{currency:'X'}];eq('缺 method 不伪造付款路径',disc.currencyEvidence(malformedCard).unconfirmed,['X']);
+const pointModuleOnly={'x-a2n':{price_book:{echo:{X:{}}},payments:{points_method:'a2n-points/1',methods:[{method:'a2n-points/1',currency:'X'}]}}};eq('积分模块不充作货币付款方法',disc.currencyEvidence(pointModuleOnly).unconfirmed,['X']);
+ctx.I18N.setLocale('en');ok('英文显示价格不等于付款路线',fns.paymentText(currencyCard).includes('Priced in X; payment route unconfirmed')&&fns.paymentText(currencyCard).includes('asset-y')&&fns.paymentText(currencyCard).includes('not proof of eligibility'));ctx.I18N.setLocale('zh-CN');
+{const saved=ctx.getPool();ctx.setPool([]);vm.runInContext('applyDisc()',ctx);ok('空目录也显示静态示例不冒充真实供应者',/静态示例（非真实供给）/.test(ctx.document.querySelector('#found').innerHTML)||[...els.values()].some(el=>/静态示例（非真实供给）/.test(el.innerHTML)));ctx.setPool(saved);}
+
 
 console.log('\n== 我不认（本机记录，只有留痕与撤回） ==');
 vm.runInContext(`snapshot.disputes = [

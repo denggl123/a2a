@@ -168,6 +168,68 @@ def test_public_directory_is_mandatory_and_optional_services_survive_restart(tmp
         restarted.stop()
 
 
+@pytest.mark.parametrize("with_p2p", [False, True])
+def test_public_directory_catalog_scope_and_empty_result(tmp_path, protector, with_p2p):
+    """Match count 0 is not a network-wide or even node-local inventory census."""
+    settings = {}
+    if with_p2p:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as probe:
+            probe.bind(("127.0.0.1", 0))
+            settings["p2p_port"] = probe.getsockname()[1]
+    daemon = Daemon(tmp_path, port=0, protector=protector, beacon=False, **settings).start()
+    try:
+        base, token = daemon.runtime.local_base_url, daemon.runtime.management_token
+        daemon.management.discovery_public_base = base
+        def lookup(skill, limit=30):
+            status, result = http(base, f"/public/v1/agents?skill={skill}&limit={limit}")
+            assert status == 200
+            assert result["count"] == len(result["cards"])
+            assert result["node_did"] == daemon.identity.did
+            assert result["catalog_scope"] == "node_known_public_endpoints"
+            assert result["network_complete"] is False
+            coverage = result["coverage"]
+            assert coverage["protocol"] == "a2n-directory-coverage/1"
+            assert coverage["query"] == {"skill": skill, "limit": limit}
+            assert coverage["network_complete"] is False
+            assert coverage["returned_endpoint_count"] == result["count"]
+            assert coverage["pagination_supported"] is False
+            return result
+        assert lookup("echo")["catalog_total"] == 0
+        daemon.runtime.import_agent({"name": "Private imported card", "url": "http://private.invalid/a2a",
+                                     "skills": [{"id": "echo"}], "version": "1.0.0"})
+        assert lookup("echo")["catalog_total"] == 0
+        other = {**card(), "name": "Other public skill", "skills": [{"id": "ocr"}]}
+        assert http(base, "/v1/bindings/http", {"card": other, "endpoint": other["url"],
+                        "service_id": "public_ocr"}, token)[0] == 201
+        nonmatch = lookup("echo")
+        assert nonmatch["count"] == 0 and nonmatch["catalog_total"] == 1
+        assert nonmatch["coverage"]["matching_endpoint_total"] == 0
+        assert nonmatch["coverage"]["local_endpoint_coverage"] == "complete_local_endpoint_view"
+        assert "Other public skill" not in json.dumps(nonmatch)
+        for sid in ("echo_a", "echo_b"):
+            spec = card()
+            assert http(base, "/v1/bindings/http", {"card": spec, "endpoint": spec["url"],
+                        "service_id": sid}, token)[0] == 201
+        result = lookup("echo", limit=1)
+        assert result["count"] == 1 and result["catalog_total"] == 3
+        assert result["coverage"]["matching_endpoint_total"] == 2
+        assert result["coverage"]["unreturned_matching_endpoints"] == 1
+        assert result["coverage"]["local_endpoint_coverage"] == "partial_local_endpoint_view"
+        assert verify_card(result["cards"][0])[0]
+        complete = lookup("echo")
+        assert complete["count"] == 2
+        assert complete["coverage"]["local_endpoint_coverage"] == "complete_local_endpoint_view"
+        assert complete["coverage"]["unreturned_matching_endpoints"] == 0
+        assert http(base, "/v1/unpublish", {"service_id": "echo_a"}, token)[0] == 200
+        assert lookup("echo")["catalog_total"] == 2
+        assert lookup("echo")["count"] == 1
+        assert lookup("missing")["catalog_total"] == 2 and lookup("missing")["count"] == 0
+        assert http(base, "/public/v1/agents?skill=")[0] == 400
+        assert http(base, "/v1/runtime")[0] == 401
+    finally:
+        daemon.stop()
+
+
 def test_public_witness_only_keeps_signed_hashes_and_obeys_switch(tmp_path, protector):
     daemon = Daemon(tmp_path, port=0, protector=protector).start()
     try:
@@ -271,6 +333,14 @@ def test_optional_sealed_relay_calls_nat_provider_without_exposing_payload(tmp_p
         assert projected, provider.relay_provider.last_error
         assert projected["url"] == (relay_base + "/relay/v1/" + provider.identity.did
                                     + "/a2a/behind_nat")
+        status, unmatched = http(relay_base, "/public/v1/agents?skill=missing")
+        assert status == 200 and unmatched["count"] == 0 and unmatched["catalog_total"] == 1
+        assert unmatched["network_complete"] is False
+        assert unmatched["coverage"]["matching_endpoint_total"] == 0
+        assert "active_relay_leases" in unmatched["coverage"]["sources"]
+        status, matched = http(relay_base, "/public/v1/agents?skill=echo")
+        assert status == 200 and matched["coverage"]["matching_endpoint_total"] == 1
+        assert matched["coverage"]["local_endpoint_coverage"] == "complete_local_endpoint_view"
         captured = []
         original_submit = relay.relay_service.submit
         def capture(*args, **kwargs):
@@ -298,7 +368,7 @@ def test_optional_sealed_relay_calls_nat_provider_without_exposing_payload(tmp_p
         assert "private-result" not in "".join(captured)
         relay.management.command("/v1/public-service", {"enabled": False})
         status, directory = http(relay_base, "/public/v1/agents?skill=echo")
-        assert status == 200 and directory["count"] == 0
+        assert status == 200 and directory["count"] == 0 and directory["catalog_total"] == 0
         blocked = caller.runtime.invoke_projection(imported.projection_id,
             CallRequest(task_id="after-relay-disabled", skill="echo", payload="no-delivery"))
         assert not blocked.ok and blocked.metadata["transport_route"] == "sealed-relay"
@@ -474,6 +544,44 @@ def test_signed_same_task_retry_returns_record_without_second_execution(tmp_path
         assert first[0] == second[0] == 200
         assert first[1]["result"]["id"] == second[1]["result"]["id"]
         assert executions == ["once"]
+    finally:
+        provider.stop()
+
+
+def test_signed_retry_conflict_preserves_original_record(tmp_path, protector):
+    """Wick comparison: A2N v1 canonical JSON, not exact JSON wire bytes."""
+    provider = Daemon(tmp_path / "provider", port=0, protector=protector).start()
+    caller = Identity.generate()
+    executions = []
+    task_id, sid = "workshop-retry", "workshop_echo"
+    try:
+        provider.runtime.mount_callable(card(),
+            lambda payload: executions.append(payload) or {"result": payload}, service_id=sid)
+        def send(data):
+            message = {"messageId": task_id, "parts": [{"kind": "data", "data": data}]}
+            proof = peer_protocol.sign_request(caller, provider_did=provider.identity.did,
+                skill="echo", payload=signed_a2a_input(message,"",{}), task_id=task_id, service_id=sid)
+            proof.pop("payload")
+            return http(provider.runtime.local_base_url, "/a2a/" + sid, {
+                "jsonrpc":"2.0", "id":"retry", "method":"message/send",
+                "params":{"message":message,
+                          "metadata":{"skill":"echo","a2nPeerRequest":proof}}})
+        assert send({"units":1,"item":"a"})[0] == 200
+        original = provider.store.task(sid,task_id)
+        assert original["outcome"]["receipt"]
+        # A2N sorts JSON object keys. Different key order has identical meaning
+        # and is a safe replay of the existing result. No new execution.
+        status, result = send({"item":"a","units":1})
+        assert status == 200 and "result" in result
+        assert provider.store.task(sid,task_id) == original
+        for conflict in ({"units":1.0,"item":"a"}, {"units":1,"item":"b"},
+                         {"units":1,"item":"a","default":True}):
+            status, result = send(conflict)
+            assert status != 200 or "error" in result or result.get("result",{}).get("status",{}).get("state") == "failed"
+            assert provider.store.task(sid,task_id) == original
+        assert send({"units":1,"item":"a"})[0] == 200
+        assert provider.store.task(sid,task_id) == original
+        assert executions == [{"units":1,"item":"a"}]
     finally:
         provider.stop()
 
