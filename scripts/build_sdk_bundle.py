@@ -45,12 +45,12 @@ def release_files():
         files += [p for p in (ROOT / directory).rglob('*') if p.is_file()
                   and p.suffix in {'.py', '.md', '.json', '.sol', '.yaml', '.yml'}
                   and '__pycache__' not in p.parts]
-    return sorted(set(files))
+    return sorted(set(files), key=lambda path: path.relative_to(ROOT).as_posix())
 
 
 def source_bytes(path):
     raw = path.read_bytes()
-    if path.suffix in {'.py', '.md', '.toml', '.js', '.html', '.sh', '.json', '.yaml', '.yml', '.txt', '.sol', '.ps1'} or path.name in {'VERSION', 'LICENSE', 'NOTICE'}:
+    if path.suffix in {'.py', '.md', '.toml', '.js', '.html', '.sh', '.json', '.yaml', '.yml', '.txt', '.sol', '.ps1'} or path.name in {'VERSION', 'LICENSE', 'NOTICE', '.gitattributes', '.gitignore', '.dockerignore', '.env.example', 'Dockerfile', 'Dockerfile.payment-test', 'Dockerfile.utilities'}:
         return raw.replace(b'\r\n', b'\n')
     if path.suffix in {'.bat', '.cmd'}:
         return raw.replace(b'\r\n', b'\n').replace(b'\n', b'\r\n')
