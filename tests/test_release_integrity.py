@@ -39,3 +39,18 @@ def test_archive_verifies_contents_not_only_sidecar_checksum(tmp_path, monkeypat
     report['version']='0.1.0'; output.with_suffix('.manifest.json').write_text(json.dumps(report))
     with pytest.raises(ValueError, match='version'):
         bundle.check(output, expected)
+
+
+@pytest.mark.parametrize("filename", [".gitattributes", ".gitignore", ".dockerignore", "docker/.env.example", "docker/Dockerfile", "docker/Dockerfile.payment-test", "docker/Dockerfile.utilities"])
+def test_extensionless_release_text_is_canonical(tmp_path, filename):
+    path = tmp_path / filename
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(b"a\r\nb\r\n")
+    first = bundle.source_bytes(path)
+    path.write_bytes(b"a\nb\n")
+    assert bundle.source_bytes(path) == first == b"a\nb\n"
+
+
+def test_release_path_order_is_posix_lexical():
+    names = [p.relative_to(bundle.ROOT).as_posix() for p in bundle.release_files()]
+    assert names == sorted(names)
