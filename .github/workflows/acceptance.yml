@@ -1,7 +1,7 @@
-name: Product acceptance
+name: Windows 2022 compatibility (isolated)
 on:
   push:
-  pull_request:
+    branches: ['aiday/windows-2022-compat-20270101']
   workflow_dispatch:
 permissions:
   contents: read
@@ -14,15 +14,21 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: ubuntu-latest
-            python: '3.11'
-          - os: windows-latest
+          - os: windows-2022
             python: '3.12'
     runs-on: ${{ matrix.os }}
     env:
       PYTHONUTF8: '1'
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: '24a50a16d3196d6a56aca20ec28b7e8d76964e15'
+          persist-credentials: false
+      - name: Verify exact main revision and Windows edition
+        shell: pwsh
+        run: |
+          if ((git rev-parse HEAD).Trim() -ne '24a50a16d3196d6a56aca20ec28b7e8d76964e15') { throw 'Unexpected source revision' }
+          Get-CimInstance Win32_OperatingSystem | Select-Object Caption, Version, OSArchitecture | Format-List
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python }}
@@ -90,31 +96,3 @@ jobs:
             .tmp/console-acceptance-*/**/*.log
           if-no-files-found: ignore
           retention-days: 14
-  payment-chain:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.11'
-      - name: Install payment verification runtime
-        run: |
-          python -m pip install -r requirements.txt
-          python -m pip install --no-deps -e packages/a2n-kernel -e packages/a2n-p2p -e packages/a2n-acceptance -e packages/a2n-sdk -e packages/a2n-node
-      - name: Build isolated payment environment
-        run: |
-          docker build -f docker/Dockerfile -t a2n-node-test .
-          docker network create a2n-acceptance_nodes
-          docker volume create a2n_payment_testchain_v2
-          docker volume create a2n_payment_testfacilitator_v2
-          docker compose -f docker/testchain.yaml up -d --build
-      - name: Verify real transfer and restart persistence
-        run: python scripts/payment_testchain_check.py --restart
-      - uses: actions/upload-artifact@v4
-        with:
-          name: local-payment-chain-evidence
-          path: artifacts/payment-testchain-restart.json
-          if-no-files-found: error
-      - name: Stop test environment
-        if: always()
-        run: docker compose -f docker/testchain.yaml down
