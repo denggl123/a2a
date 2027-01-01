@@ -77,6 +77,7 @@
       'discovery.mode.PAY': '允许用已有积分兑换',
       'discovery.verification_unknown': '未提供验签标记',
       'discovery.undeclared': '未声明',
+      'discovery.invalid_declaration': '无效声明',
       'discovery.pay.points': '支持积分',
       'discovery.pay.native': '原生币直付',
       'discovery.pay.x402': 'x402 授权付款',
@@ -1578,6 +1579,7 @@
       'discovery.currency.points': 'Points (issuer-specific)',
       'discovery.chain.a2n': 'Node points network',
       'discovery.undeclared': 'Not declared',
+      'discovery.invalid_declaration': 'Invalid declaration',
 
       // 找 Agent 页：待使用与调用记录
       'rt.render.online': 'Node online · settings saved',

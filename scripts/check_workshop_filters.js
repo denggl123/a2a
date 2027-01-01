@@ -48,6 +48,18 @@ if(!/^http:\/\/127\.0\.0\.1:\d+$/.test(base||''))throw Error('isolated loopback 
   await seed([...cards].reverse());await open();
   await page.locator('[data-facet="paymentRoute"]').filter({hasText:/ATTO.*atto:live/}).click();
   check('reordering cards preserves B',JSON.stringify(await chosen())==='["Fixture B"]');
+  const assetCard=(name,asset,present)=>{const c=JSON.parse(JSON.stringify(cards[1]));c.name=name;if(present)c['x-a2n'].payments.methods[0].asset=asset;else delete c['x-a2n'].payments.methods[0].asset;return c};
+  const variants=[assetCard('Omitted asset',null,false),assetCard('Oversized asset','x'.repeat(513),true),assetCard('Key exceeds budget','x'.repeat(512),true),assetCard('Explicit asset','atto',true),assetCard('Invalid number',42,true)];
+  for(const items of [variants,[...variants].reverse()]){
+   await seed(items);await open();
+   const missing=page.locator('[data-facet="paymentRoute"]').filter({hasText:/ATTO.*atto:live.*(?:Not declared|未声明)/});
+   check('omitted-asset route exists exactly once',await missing.count()===1);
+   await missing.click();check('omitted-asset selector excludes malformed declarations',JSON.stringify(await chosen())==='["Omitted asset"]');
+   await page.click('#discReset');await open();
+   const explicit=page.locator('[data-facet="paymentRoute"]').filter({hasText:/ATTO.*atto:live.*atto/});
+   check('explicit asset route exists exactly once',await explicit.count()===1);
+   await explicit.click();check('explicit asset selector preserves exact identity',JSON.stringify(await chosen())==='["Explicit asset"]');
+  }
   await page.setViewportSize({width:390,height:800});
   check('mobile width remains within viewport',await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+2));
   check('no browser runtime errors',errors.length===0);

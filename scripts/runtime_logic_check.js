@@ -413,6 +413,22 @@ const crossRoute=JSON.parse(JSON.stringify(betaRoute));crossRoute.card['x-a2n'].
 ok('不允许把不同支付声明的币种和网络拼起来',!disc.matches(crossRoute,{paymentRoute:[routeKey]}));
 ok('无网络的声明不会生成准确付款路线',!disc.routeKey({method:'native',currency:'ATTO'}));
 ok('同一币种与网络但不同资产不可误匹配',!disc.matches(routeB,{paymentRoute:[disc.routeKey({method:'native',currency:'ATTO',network:'atto:live',asset:'other'})]}));
+// Preserve absent vs present-invalid assets before normalization; never collapse an
+// oversized declaration into the genuinely omitted route (Pactrover's control).
+const assetVariant=(id,asset,...present)=>{const item=JSON.parse(JSON.stringify(routeB));item.id=id;const m=item.card['x-a2n'].payments.methods[0];if(present.length)m.asset=asset;else delete m.asset;return item};
+const absentAsset=assetVariant('omitted'),oversizeAsset=assetVariant('513','x'.repeat(513),true),boundedAsset=assetVariant('512','x'.repeat(512),true),explicitAsset=assetVariant('explicit','atto',true),badAsset=assetVariant('nonstring',42,true),emptyAsset=assetVariant('empty','',true),nullAsset=assetVariant('null',null,true);
+const absentKey=disc.routeKey(disc.currencyEvidence(absentAsset.card).routes[0]);
+const variants=[absentAsset,boundedAsset,oversizeAsset,explicitAsset,badAsset,emptyAsset,nullAsset];
+for(const items of [variants,[...variants].reverse()]){
+  eq('仅真正缺失资产命中未声明资产路线',items.filter(i=>disc.matches(i,{paymentRoute:[absentKey]})).map(i=>i.id),['omitted']);
+  eq('显式资产精确筛选保持独立',items.filter(i=>disc.matches(i,{paymentRoute:[routeKey]})).map(i=>i.id),['explicit']);
+}
+for(const item of [oversizeAsset,badAsset,emptyAsset,nullAsset]){
+  const evidence=disc.currencyEvidence(item.card).routes[0];ok('无效资产声明不生成精确键 '+item.id,evidence.assetInvalid&&!disc.routeKey(evidence));
+  ok('无效资产与未声明在展示区分 '+item.id,fns.paymentText(item.card).includes('无效声明'));
+}
+ok('512字符资产加元组开销超过键预算',!disc.routeKey(disc.currencyEvidence(boundedAsset.card).routes[0]));
+ok('真实缺资产展示未声明而非无效',fns.paymentText(absentAsset.card).includes('未声明')&&!fns.paymentText(absentAsset.card).includes('无效声明'));
 ok('旧合并币种筛选仍然兼容',[routeA,routeB].every(i=>disc.matches(i,{currency:['ATTO']})));
 ok('显示具体声明路线而非未声明',disc.label('paymentRoute',routeKey).includes('atto:live'));
 {

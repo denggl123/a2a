@@ -30,14 +30,15 @@
     const priceCurrencies=strings(priced);
     const text=v=>typeof v==='string'&&v.length>0&&v.length<=512?v:'';
     const methods=Array.isArray(ext.payments?.methods)?ext.payments.methods.filter(object):[];
-    const routes=methods.filter(m=>text(m.method)&&lookup(aliases,m.method)!=='points').map(m=>({method:lookup(aliases,m.method),currency:text(m.currency),network:text(m.network),asset:text(m.asset)}));
+    const routes=methods.filter(m=>text(m.method)&&lookup(aliases,m.method)!=='points').map(m=>({method:lookup(aliases,m.method),currency:text(m.currency),network:text(m.network),asset:text(m.asset),assetInvalid:Object.hasOwn(m,'asset')&&!text(m.asset)}));
     const methodCurrencies=strings(routes.map(m=>m.currency));
     return {priceCurrencies,methodCurrencies,routes,unconfirmed:priceCurrencies.filter(v=>!methodCurrencies.includes(v))};
   }
   // Versioned local declaration selector. Match a single complete method tuple;
   // never join currency from one method with network from another.
   function routeKey(route){
-    if(!route.method||!route.currency||!route.network)return '';
+    if(!route.method||!route.currency||!route.network||route.assetInvalid||
+      (route.asset!==undefined&&typeof route.asset!=='string'))return '';
     const key=JSON.stringify([route.method,route.currency,route.network,route.asset||'']);
     return key.length<=512?key:'';
   }
