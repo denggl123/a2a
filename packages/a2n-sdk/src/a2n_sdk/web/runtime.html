@@ -213,7 +213,7 @@ function paymentText(card){const supported=acceptsOf(card),modes=window.A2NDisco
   const base=(supported.length?supported.map(payLabel).join(' · '):I18N.t('rt.pay_undeclared'))+(modes.length?'；'+modes.map(m=>window.A2NDiscovery.label('pointMode',m)).join(' / '):'');
   const notes=[];
   if(e.unconfirmed.length)notes.push(I18N.t('rt.pay.price_only',{currencies:e.unconfirmed.join(' / ')}));
-  for(const m of e.routes)notes.push(I18N.t('rt.pay.route_declaration',{method:payLabel(m.method),currency:m.currency||undeclared,asset:m.asset||undeclared,network:m.network||undeclared}));
+  for(const m of e.routes)notes.push(I18N.t('rt.pay.route_declaration',{method:payLabel(m.method),currency:m.currency||undeclared,asset:m.assetInvalid?I18N.t('discovery.invalid_declaration'):(m.asset||undeclared),network:m.network||undeclared}));
   return [base,...notes].join(' · ')}
 function cardKey(item){const c=item.card||{},pj=(c['x-a2n']||{}).projection||{},key=item.key||{};const did=key.provider_did||pj.node_did,sid=key.service_id||pj.service_id;return did&&sid?did+'|'+sid:'raw|'+JSON.stringify(c)}
 /* ---------- 历史信誉 / 质量证据（对比视图那一列） ----------

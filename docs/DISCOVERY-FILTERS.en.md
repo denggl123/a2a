@@ -1,4 +1,4 @@
-<!-- source: ef6bcea43b35 -->
+<!-- source: 279c708eab12 -->
 # Filtering and display after discovery
 
 ## 1. Layers and data flow
@@ -88,7 +88,7 @@ The SDK's pure `directory_contract.py` owns vocabulary, normalization, endpoint-
 
 ### Explicit payment declaration filters (candidate)
 
-The old combined currency facet remains for compatibility. Two additional local filters distinguish price currency from a declared route. A route key is the bounded JSON array `[method, currency, network, asset]`, all from **one** payment-method declaration, with aliases normalized and missing asset displayed as undeclared. Missing method/currency/network or oversized keys cannot be selected as a precise route. This is a card-level local declaration filter on the cards at hand (not a selected skill's tariff), not proof of quote eligibility or funds; do not join currency and network across methods. The contract does not perform network pagination or settlement.
+The old combined currency facet remains for compatibility. Two additional local filters distinguish price currency from a declared route. A route key is the bounded JSON array `[method, currency, network, asset]`, all from **one** payment-method declaration, with aliases normalized. Only an absent asset field is displayed as undeclared; explicit empty values, non-string values and oversized assets are invalid declarations, never matched by the absent-asset selector. Missing method/currency/network or oversized keys cannot be selected as a precise route. This is a card-level local declaration filter on the cards at hand (not a selected skill's tariff), not proof of quote eligibility or funds; do not join currency and network across methods. The contract does not perform network pagination or settlement.
 
 Acceptance case: A is priced in ATTO with no route; B is priced in USD and declares ATTO on atto:live. A price-only query returns A; a route filter returns B in either order, not B on atto:beta or a different asset. Both counts may be one; verify returned card identities. For a partial catalog, never report a global absence from a first response.
 
