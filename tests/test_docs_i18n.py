@@ -144,3 +144,36 @@ def test_dropped_table_row_is_reported(tmp_path):
         encoding="utf-8")
     problems = docs_check.integrity(docs_check.Pair(zh, en))
     assert any("表格行数对不上" in p for p in problems), problems
+
+
+
+def test_readme_language_switch_is_reciprocal():
+    zh = ROOT / "README.md"
+    en = ROOT / "README.en.md"
+    pair = docs_check.Pair(zh, en)
+    zh_switch, en_switch = docs_check._language_switch(pair)
+    assert zh_switch in zh.read_text(encoding="utf-8").splitlines()[:6]
+    assert en_switch in en.read_text(encoding="utf-8").splitlines()[:7]
+    assert not docs_check.integrity(pair)
+
+
+def test_language_switch_does_not_weaken_link_validation(tmp_path):
+    zh = tmp_path / "B.md"
+    en = tmp_path / "B.en.md"
+    pair = docs_check.Pair(zh, en)
+    zh_switch, en_switch = docs_check._language_switch(pair)
+    zh.write_text(f"# B\n\n{zh_switch}\n", encoding="utf-8")
+    marker = f"<!-- source: {docs_check.source_stamp(zh)} -->"
+    en.write_text(f"{marker}\n# B\n\n{en_switch}\n", encoding="utf-8")
+    assert docs_check.integrity(pair) == []
+    assert docs_check.fix_links(pair) == 0
+    en.write_text(f"{marker}\n# B\n\n{en_switch}\n\n[Chinese body link](B.md)\n", encoding="utf-8")
+    assert any("该指向英文版" in p for p in docs_check.integrity(pair))
+    assert docs_check.fix_links(pair) == 1
+    assert en_switch in en.read_text(encoding="utf-8").splitlines()
+    assert "[Chinese body link](B.en.md)" in en.read_text(encoding="utf-8")
+    assert not docs_check.integrity(pair)
+    en.write_text(f"{marker}\n# B\n", encoding="utf-8")
+    assert any("语言切换栏" in p for p in docs_check.integrity(pair))
+    en.write_text(f"{marker}\n# B\n\n{en_switch}\n\n{en_switch}\n", encoding="utf-8")
+    assert any("语言切换栏" in p for p in docs_check.integrity(pair))

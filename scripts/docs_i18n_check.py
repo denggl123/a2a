@@ -16,6 +16,7 @@
 
 链接口径因此可以机械化：英文版里指向 `foo.md` 的链接，如果 `foo.en.md` 存在，
 就必须写成 `foo.en.md` —— 否则英文读者点一下就掉回中文。
+唯一例外是明确的双向语言切换栏，使用当前文档配对的相对链接。
 
   python scripts/docs_i18n_check.py             体检 + 覆盖率
   python scripts/docs_i18n_check.py --strict    过期翻译也算失败（发布前跑）
@@ -134,11 +135,28 @@ def _targets(text: str) -> list[str]:
     return cleaned
 
 
+def _language_switch(pair: Pair) -> tuple[str, str]:
+    """标准双向语言导航，仅允许返回同一文档的中文版。"""
+    return (
+        f"**简体中文** | [English]({pair.en.name})",
+        f"**English** | [简体中文]({pair.zh.name})",
+    )
+
+
 def integrity(pair: Pair) -> list[str]:
     """英文版自身的问题：残留中文、死链、该指向英文版却指向中文版、结构对不上。"""
     problems: list[str] = []
     en_text = pair.en.read_text(encoding="utf-8")
     zh_text = pair.zh.read_text(encoding="utf-8")
+
+    # 显式语言切换是有意导航，不是漏译或误指向中文。仅整行精确匹配，
+    # 不允许其它正文链接借此跳过校验；存在切换栏时必须成对出现。
+    zh_switch, en_switch = _language_switch(pair)
+    zh_count = zh_text.splitlines().count(zh_switch)
+    en_count = en_text.splitlines().count(en_switch)
+    if (zh_count or en_count) and (zh_count != 1 or en_count != 1):
+        problems.append("语言切换栏必须双向且各出现一次")
+    en_body = "\n".join(line for line in en_text.splitlines() if line != en_switch)
 
     # ① 英文版里不该有汉字。真需要引中文（比如界面截图里的按钮），那是设计问题：
     #    界面上那一处也该有英文。
@@ -148,7 +166,7 @@ def integrity(pair: Pair) -> list[str]:
     #    读者要拿它去 `grep` 源码。用行内代码而不是白名单，是因为这个区分对任何一篇都成立，
     #    不必为一篇文档开例外。
     han = [f"L{i}" for i, line in enumerate(en_text.splitlines(), 1)
-           if CJK.search(INLINE_CODE.sub("", line))]
+           if line != en_switch and CJK.search(INLINE_CODE.sub("", line))]
     if han:
         problems.append(f"英文版里还有汉字（{len(han)} 行，首行 {han[0]}）")
 
@@ -161,7 +179,7 @@ def integrity(pair: Pair) -> list[str]:
         problems.append("已过期：中文版改过，英文版没跟上（复核后跑 --stamp）")
 
     # ③ 链接：先判能不能解析，再判该不该指向英文版。
-    for target in _targets(en_text):
+    for target in _targets(en_body):
         resolved = (pair.en.parent / target).resolve()
         if not resolved.exists():
             problems.append(f"死链：{target}")
@@ -231,12 +249,13 @@ def fix_links(pair: Pair) -> int:
     """
     lines = pair.en.read_text(encoding="utf-8").splitlines()
     fenced, changed, out = False, 0, []
+    _, en_switch = _language_switch(pair)
     for line in lines:
         if FENCE.match(line):
             fenced = not fenced
             out.append(line)
             continue
-        if fenced:
+        if fenced or line == en_switch:
             out.append(line)
             continue
         edits = []

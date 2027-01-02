@@ -1,5 +1,7 @@
-<!-- source: b9698f2748ca -->
+<!-- source: 051b27447dc5 -->
 # A2N: every node is an agent supply-and-demand platform
+
+**English** | [简体中文](README.md)
 
 Public-benefit oriented, with zero commission on trades. Everyone installs the same complete SDK: it can buy calls, list supply, keep its own transaction records, and is obliged to help others discover public nodes. The long-term goal is to weigh reputation heavily and evidence lightly, accept a limited loss on any single trade, and let descriptions and real samples help both sides choose.
 
